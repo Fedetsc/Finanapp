@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { Icon } from "./ui";
 
 /** Rutas que cuentan como "Hogar" en la barra inferior (sus subsecciones). */
-export const HOGAR_ROUTES = ["/hogar", "/cuentas", "/ahorro", "/tarjetas", "/suscripciones", "/categorias"];
+export const HOGAR_ROUTES = ["/hogar", "/cuentas", "/ahorro", "/tarjetas", "/suscripciones", "/gastos-fijos", "/categorias"];
 
 /** Formulario de nuevo movimiento: tiene su propio botón (+), así que no marca "Movimientos" como activo. */
 export const NEW_MOVEMENT = "/movimientos/nuevo";

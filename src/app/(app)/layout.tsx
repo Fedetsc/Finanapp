@@ -8,7 +8,7 @@ import HouseholdSwitcher from "@/components/HouseholdSwitcher";
 import { Avatar, Icon } from "@/components/ui";
 
 const MAIN = [["/", "Inicio", "home"], ["/movimientos", "Movimientos", "list"], ["/resumen", "Resumen", "pie"]];
-const HOGAR = [["/hogar", "Hogar", "users"], ["/cuentas", "Cuentas", "bank"], ["/ahorro", "Ahorro", "piggy"], ["/tarjetas", "Tarjetas", "card"], ["/suscripciones", "Suscripciones", "repeat"], ["/categorias", "Categorías", "tag"]];
+const HOGAR = [["/hogar", "Hogar", "users"], ["/cuentas", "Cuentas", "bank"], ["/ahorro", "Ahorro", "piggy"], ["/tarjetas", "Tarjetas", "card"], ["/suscripciones", "Suscripciones", "repeat"], ["/gastos-fijos", "Gastos fijos", "receipt"], ["/categorias", "Categorías", "tag"]];
 
 export default async function Shell({ children }: { children: React.ReactNode }) {
   const m = await requireMember();

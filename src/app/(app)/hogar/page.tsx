@@ -18,6 +18,7 @@ const LINKS: Tile[] = [
   ["/ahorro", "Ahorro", "piggy", "green", "Plata apartada"],
   ["/tarjetas", "Tarjetas", "card", "violet", "Compras en cuotas"],
   ["/suscripciones", "Suscripciones", "repeat", "orange", "Cobros automáticos"],
+  ["/gastos-fijos", "Gastos fijos", "receipt", "orange", "Alquiler, luz, expensas"],
   ["/categorias", "Categorías", "tag", "pink", "Para clasificar gastos"],
 ];
 const TOOLS: Tile[] = [

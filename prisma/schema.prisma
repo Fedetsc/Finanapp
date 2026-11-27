@@ -59,6 +59,9 @@ model Household {
   categories          Category[]
   transactions        Transaction[]
   subscriptions       Subscription[]
+  fixedExpenses       FixedExpense[]
+  fixedRaises         FixedExpenseRaise[]
+  fixedReadings       FixedExpenseReading[]
   creditCards         CreditCard[]
   cardPurchases       CreditCardPurchase[]
   savingsVaults       SavingsVault[]
@@ -81,6 +84,7 @@ model Member {
   transactions      Transaction[]
   accounts          Account[]
   subscriptions     Subscription[]
+  fixedExpenses     FixedExpense[]
   creditCards       CreditCard[]
   cardPurchases     CreditCardPurchase[]
   savingsVaults     SavingsVault[]
@@ -116,6 +120,7 @@ model Account {
   transactions     Transaction[]     @relation("TxAccount")
   transfersIn      Transaction[]     @relation("TxToAccount")
   subscriptions    Subscription[]
+  fixedExpenses    FixedExpense[]
   paidInstallments Installment[]
   savingsMoves     SavingsMovement[]
 
@@ -162,6 +167,9 @@ model Transaction {
   /// Cobro automático de una suscripción (único por suscripción + fecha: evita duplicados).
   subscriptionId String?
   subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  /// Pago de un gasto fijo del hogar (uno por gasto y por día).
+  fixedExpenseId String?
+  fixedExpense   FixedExpense? @relation(fields: [fixedExpenseId], references: [id], onDelete: SetNull)
   /// Pago de una cuota de tarjeta (una cuota no se puede pagar dos veces).
   installmentId  String?       @unique
   installment    Installment?  @relation(fields: [installmentId], references: [id], onDelete: Restrict)
@@ -169,6 +177,7 @@ model Transaction {
   yieldDate      DateTime?     @db.Date
 
   @@unique([subscriptionId, date])
+  @@unique([fixedExpenseId, date])
   @@unique([accountId, yieldDate])
   @@index([householdId, date])
   @@index([toAccountId])
@@ -457,4 +466,114 @@ model SplitSettlement {
 
   @@index([groupId, createdAt])
   @@index([householdId])
+}
+
+enum FixedCategory {
+  RENT
+  ELECTRICITY
+  BUILDING_FEES
+  INTERNET
+  TAXES
+  INSURANCE
+  OTHER
+}
+
+enum FixedFrequency {
+  MONTHLY
+  BIMONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum RaiseKind {
+  PERCENT
+  AMOUNT
+}
+
+enum RaiseReason {
+  IPC
+  CONTRACTUAL
+  OTHER
+}
+
+/// Gasto fijo del hogar (alquiler, luz, expensas, internet...). Como las suscripciones: nada se paga solo.
+model FixedExpense {
+  id               String                @id @default(uuid())
+  householdId      String
+  /// Quién lo creó.
+  memberId         String
+  name             String
+  category         FixedCategory
+  /// Monto de cada factura (en luz con bimestre dividido: la mitad del bimestre).
+  amount           BigInt
+  currency         String                @default("ARS")
+  frequency        FixedFrequency
+  nextDueDate      DateTime              @db.Date
+  lastPaidAt       DateTime?             @db.Date
+  isActive         Boolean               @default(true)
+  notes            String                @default("")
+  /// Cuenta sugerida para pagar (opcional).
+  accountId        String?
+  /// Luz: período de facturación actual (bimestre) y si se divide en 2 facturas mensuales.
+  kwhPeriod        Int?
+  periodTotal      BigInt?
+  splitBills       Boolean               @default(true)
+  meterPrev        Int?
+  meterCurr        Int?
+  /// Alquiler: datos del contrato y de los aumentos (informativos; los aumentos están en FixedExpenseRaise).
+  contractStart    DateTime?             @db.Date
+  raiseEveryMonths Int?
+  raiseBasis       String?
+  /// Redondeo al aplicar un aumento, en centavos (0 = sin redondeo; 100000 = $1.000).
+  roundTo          BigInt                @default(0)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @default(now()) @updatedAt
+  household        Household             @relation(fields: [householdId], references: [id])
+  member           Member                @relation(fields: [memberId], references: [id])
+  account          Account?              @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  raises           FixedExpenseRaise[]
+  readings         FixedExpenseReading[]
+  payments         Transaction[]
+
+  @@index([householdId, isActive, nextDueDate])
+}
+
+/// Aumento programado (alquiler). Se aplica solo cuando llega la fecha y queda como historial.
+model FixedExpenseRaise {
+  id             String       @id @default(uuid())
+  householdId    String
+  fixedExpenseId String
+  effectiveDate  DateTime     @db.Date
+  kind           RaiseKind
+  /// PERCENT: porcentaje (ej. 15.0000). AMOUNT: suma fija en centavos.
+  percent        Decimal?     @db.Decimal(9, 4)
+  amount         BigInt?
+  reason         RaiseReason
+  /// Estimado (ej. IPC que todavía no se publicó): se puede corregir y se recalcula lo que sigue.
+  estimated      Boolean      @default(false)
+  appliedAt      DateTime?
+  fromAmount     BigInt?
+  toAmount       BigInt?
+  createdAt      DateTime     @default(now())
+  household      Household    @relation(fields: [householdId], references: [id])
+  fixedExpense   FixedExpense @relation(fields: [fixedExpenseId], references: [id], onDelete: Cascade)
+
+  @@index([fixedExpenseId, effectiveDate])
+}
+
+/// Historial de consumo de luz por período (bimestre).
+model FixedExpenseReading {
+  id             String       @id @default(uuid())
+  householdId    String
+  fixedExpenseId String
+  periodEnd      DateTime     @db.Date
+  kwh            Int
+  total          BigInt
+  meterPrev      Int?
+  meterCurr      Int?
+  createdAt      DateTime     @default(now())
+  household      Household    @relation(fields: [householdId], references: [id])
+  fixedExpense   FixedExpense @relation(fields: [fixedExpenseId], references: [id], onDelete: Cascade)
+
+  @@index([fixedExpenseId, periodEnd])
 }

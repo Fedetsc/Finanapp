@@ -5,7 +5,11 @@ import { HeroCard, Icon } from "./ui";
 import Amt, { MASK } from "./Amt";
 import GoalBar from "./GoalBar";
 import GoalAlerts, { type GoalAlert } from "./GoalAlerts";
-import SubsQuickPay, { type QuickSub } from "./SubsQuickPay";
+import QuickPaySheet, { type QuickItem, type QuickResult } from "./QuickPaySheet";
+import HeroSwiper from "./HeroSwiper";
+import CardsSlide, { type CardsData } from "./CardsSlide";
+import FixedForecast, { type ForecastData } from "./FixedForecast";
+import { payFixedQuick } from "@/lib/fixed-actions";
 import MovementRow, { type RowTx } from "./MovementRow";
 import NoPageScroll from "./NoPageScroll";
 import FitRows from "./FitRows";
@@ -23,12 +27,13 @@ export type HomeData = {
   quick: { categories: Opt[]; top: { INCOME: Opt[]; EXPENSE: Opt[] }; lastAccount: { INCOME: string | null; EXPENSE: string | null } };
   alerts: GoalAlert[]; monthNum: string; foreignTotals: [string, bigint][]; total: bigint; balance: bigint; disponible: bigint; ahorrado: bigint;
   people: Person[]; hGoal: GoalView | undefined; mGoals: GoalView[]; nameOf: Map<string, string>;
-  quickSubs: QuickSub[]; ownAccounts: { id: string; name: string; currency: string }[]; defaultPayAccount: string;
+  quickSubs: QuickItem[]; fixedItems: QuickItem[]; defaultFixedAccount: string; forecast: ForecastData; cards: CardsData; ownAccounts: { id: string; name: string; currency: string }[]; defaultPayAccount: string;
   recent: (RowTx & { date: Date })[]; dayLabel: (d: Date) => string; shortSymbol: (c: string) => string; shortMoney: (v: bigint, c: string) => string;
 };
 
-export default function HomeView({ v, payAction = paySubscriptionQuick }: { v: HomeData; payAction?: typeof paySubscriptionQuick }) {
-  const { inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, recent, dayLabel, shortSymbol, shortMoney } = v;
+type PayAction = (fd: FormData) => Promise<QuickResult>;
+export default function HomeView({ v, payAction = paySubscriptionQuick, payFixedAction = payFixedQuick }: { v: HomeData; payAction?: PayAction; payFixedAction?: PayAction }) {
+  const { fixedItems, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, recent, dayLabel, shortSymbol, shortMoney } = v;
   // % gastado de lo que entró este mes. Sin ingresos y con gastos: 100%.
   const pct = inc > 0n ? Number((exp * 100n) / inc) : exp > 0n ? 100 : 0;
   const barColor = pct > 100 ? "bg-neg" : pct > 85 ? "bg-[#F97316]" : pct > 60 ? "bg-warn" : "bg-pos";
@@ -41,7 +46,8 @@ export default function HomeView({ v, payAction = paySubscriptionQuick }: { v: H
       <NoPageScroll />
       <GoalAlerts alerts={alerts} />
 
-      <HeroCard className="shrink-0 !rounded-[20px] !p-3">
+      <HeroSwiper labels={["Saldos", "Tarjetas de crédito"]} slides={[
+      <HeroCard key="saldos" className="!rounded-[20px] !p-3">
         {/* 3. Mes y año en números + ojito */}
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs font-semibold tabular-nums text-white/60">{monthNum}</p>
@@ -60,10 +66,13 @@ export default function HomeView({ v, payAction = paySubscriptionQuick }: { v: H
           <p className="text-[10px] text-white/60">En las cuentas de cada uno</p>
           <ul className="mt-1 flex flex-wrap gap-1.5">
             {people.map((p) => (
-              <li key={p.id} className="flex min-w-0 items-baseline gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs">
-                <span className="truncate text-white/75">{p.name}</span>
-                <b className="tabular-nums"><Amt>{fmt(p.ars)}</Amt></b>
-                {p.foreign.map(([c, v]) => <span key={c} className="text-xs text-white/60 tabular-nums">· <Amt c={c}>{money(v, c)}</Amt></span>)}
+              <li key={p.id} className="min-w-0">
+                <Link href={`/cuentas?ver=${p.id}&desde=inicio`} aria-label={`Ver las cuentas de ${p.name}`} className="flex min-w-0 items-baseline gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs transition hover:bg-white/20 active:scale-95">
+                  <span className="truncate text-white/75">{p.name}</span>
+                  <b className="tabular-nums"><Amt>{fmt(p.ars)}</Amt></b>
+                  {p.foreign.map(([c, v]) => <span key={c} className="text-xs text-white/60 tabular-nums">· <Amt c={c}>{money(v, c)}</Amt></span>)}
+                  <span aria-hidden="true" className="text-white/60">›</span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -105,7 +114,9 @@ export default function HomeView({ v, payAction = paySubscriptionQuick }: { v: H
             </p>
           )}
         </div>
-      </HeroCard>
+      </HeroCard>,
+      <CardsSlide key="tarjetas" data={cards} />,
+      ]} />
 
       {/* Ingresos / Gastos del mes (solo cuentas en ARS, sin transferencias). Tocar = carga rápida. */}
       <div className="shrink-0">
@@ -126,7 +137,16 @@ export default function HomeView({ v, payAction = paySubscriptionQuick }: { v: H
         </div>
       </div>
 
-      <SubsQuickPay subs={quickSubs} accounts={ownAccounts} defaultAccountId={defaultPayAccount} action={payAction} />
+      {/* Gastos fijos del mes que viene: una línea; al tocar, desglose por categoría. */}
+      <FixedForecast d={forecast} />
+
+      {/* Pago rápido sin salir de Inicio: suscripciones y gastos fijos, lado a lado. */}
+      <div className="grid shrink-0 grid-cols-2 gap-2">
+        <QuickPaySheet title="Pagar suscripciones" label="Suscripciones" icon="repeat" items={quickSubs} accounts={ownAccounts} defaultAccountId={defaultPayAccount} action={payAction}
+          emptyText="No tenés suscripciones activas" createHref="/suscripciones" createLabel="Crear suscripción" />
+        <QuickPaySheet title="Pagar gastos fijos" label="Gastos fijos" icon="receipt" items={fixedItems} accounts={ownAccounts} defaultAccountId={defaultFixedAccount} action={payFixedAction}
+          emptyText="No hay gastos fijos activos" createHref="/gastos-fijos" createLabel="Crear gasto fijo" />
+      </div>
 
       {/* Últimos movimientos: los que entren en la pantalla (máx. 4). Si no entran 2, la sección no se muestra. */}
       {recent.length > 0 && (

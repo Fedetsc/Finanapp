@@ -7,7 +7,9 @@ import { currencySymbol, money } from "@/lib/currency";
 import { accrueYields } from "@/lib/yields";
 import HomeView from "@/components/HomeView";
 import Amt from "@/components/Amt";
-import { addDays } from "@/lib/dates";
+import { addDays, dayOf } from "@/lib/dates";
+import { applyDueRaises, avgIncome3m, forecastLevel, nextMonthFixed } from "@/lib/fixed";
+import type { CardsData } from "@/components/CardsSlide";
 import { categoryVisual } from "@/lib/visuals";
 import { monthGoals } from "@/lib/goals";
 import GoalAlerts, { type GoalAlert } from "@/components/GoalAlerts";
@@ -22,7 +24,8 @@ export default async function Home() {
   const hid = m.householdId;
   // Las compras con tarjeta no son movimientos: solo cuentan cuando se paga cada cuota.
   // Rendimientos: si el cron no corrió, se acreditan los días pendientes al entrar.
-  await Promise.all([refreshInstallments(hid), accrueYields(hid)]);
+  // Gastos fijos: los aumentos programados cuya fecha llegó se aplican solos.
+  await Promise.all([refreshInstallments(hid), accrueYields(hid), applyDueRaises(hid)]);
 
   const now = todayAR().slice(0, 7); // mes actual
   const monthStart = new Date(now + "-01T00:00:00Z");
@@ -126,5 +129,53 @@ export default async function Home() {
     }];
   });
 
-  return <HomeView v={{ inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, recent, dayLabel, shortSymbol, shortMoney }} />;
+  // Gastos fijos, tarjetas de crédito y total fijo del mes que viene.
+  const [fixedList, lastFixedPay, cardRows, fc, avgInc] = await Promise.all([
+    db.fixedExpense.findMany({ where: { householdId: hid, isActive: true }, orderBy: [{ nextDueDate: "asc" }, { name: "asc" }], select: { id: true, name: true, amount: true, currency: true, nextDueDate: true, category: true, kwhPeriod: true, splitBills: true, accountId: true } }),
+    db.transaction.findFirst({ where: { householdId: hid, memberId: m.id, fixedExpenseId: { not: null } }, orderBy: { createdAt: "desc" }, select: { accountId: true } }),
+    db.creditCard.findMany({
+      where: { householdId: hid, isActive: true }, orderBy: { name: "asc" },
+      select: { id: true, name: true, bank: true, limit: true, closingDay: true, dueDay: true, ownerMemberId: true, purchases: { where: { status: "ACTIVE" }, select: { installmentsCount: true, installments: { where: { status: { not: "PAID" } }, select: { amount: true, dueDate: true, number: true } } } } },
+    }),
+    nextMonthFixed(hid),
+    avgIncome3m(hid),
+  ]);
+  const fixedItems = fixedList.map((f) => ({
+    id: f.id, name: f.name, amount: money(f.amount, f.currency), currency: f.currency, next: fdate(f.nextDueDate), due: f.nextDueDate <= weekEnd,
+    detail: f.category === "ELECTRICITY" && f.kwhPeriod ? (f.splitBills ? `${Math.round(f.kwhPeriod / 2)} kWh este mes (${f.kwhPeriod} kWh bimestre)` : `${f.kwhPeriod} kWh bimestre`) : undefined,
+  }));
+  const defaultFixedAccount = ownAccounts.find((a) => a.id === lastFixedPay?.accountId)?.id ?? ownAccounts.find((a) => a.id === fixedList[0]?.accountId)?.id ?? ownAccounts[0]?.id ?? "";
+
+  // Tarjeta 2: por miembro, lo que vence este mes, vencimiento, cierre, cuotas y límite disponible.
+  const t0 = today();
+  const nextOnDay = (day: number) => { const d = dayOf(t0.getUTCFullYear(), t0.getUTCMonth(), day); return d >= t0 ? d : dayOf(t0.getUTCFullYear(), t0.getUTCMonth() + 1, day); };
+  const cardView = (c: (typeof cardRows)[number]) => {
+    const unpaid = c.purchases.flatMap((p) => p.installments.map((i) => ({ ...i, count: p.installmentsCount })));
+    const thisMonth = unpaid.filter((i) => i.dueDate < nextMonth);
+    const toPay = thisMonth.reduce((s, i) => s + i.amount, 0n);
+    const due = thisMonth.length ? thisMonth.reduce((a, i) => (i.dueDate < a ? i.dueDate : a), thisMonth[0].dueDate) : nextOnDay(c.dueDay);
+    const top = [...thisMonth].sort((a, b) => (b.amount > a.amount ? 1 : -1))[0];
+    const pendingAll = unpaid.reduce((s, i) => s + i.amount, 0n);
+    return {
+      id: c.id, name: c.name, bank: c.bank, toPay, dueDate: fdate(due), daysToDue: Math.round((+due - +t0) / 86400000),
+      closing: fdate(nextOnDay(c.closingDay)).slice(0, 5),
+      inst: top ? `Cuota ${top.number}/${top.count} · ${money(top.amount)}${thisMonth.length > 1 ? ` +${thisMonth.length - 1}` : ""}` : null,
+      limit: c.limit, available: c.limit - pendingAll,
+    };
+  };
+  const cards: CardsData = {
+    members: people.map((p) => ({ id: p.id, name: p.name, cards: cardRows.filter((c) => c.ownerMemberId === p.id).map(cardView) })),
+    total: 0n,
+  };
+  cards.total = cards.members.flatMap((x) => x.cards).reduce((s, c) => s + c.toPay, 0n);
+
+  // Gastos fijos del mes que viene + aviso (vs. ingreso promedio de 3 meses, disponible y objetivo del hogar).
+  const ml = fc.start.toLocaleDateString("es-AR", { month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "").replace(" de ", " ");
+  const forecast = {
+    monthLabel: ml.charAt(0).toUpperCase() + ml.slice(1), total: fmt(fc.total), level: forecastLevel(fc.total, avgInc, disponible, hGoal?.amount ?? null),
+    rows: fc.rows.map((r) => ({ key: r.key, label: r.label, amount: fmt(r.amount), pct: fc.total > 0n ? Number((r.amount * 100n) / fc.total) : 0, href: r.href, icon: r.icon })),
+    income: avgInc > 0n ? fmt(avgInc) : null, remaining: avgInc > 0n ? fmt(avgInc >= fc.total ? avgInc - fc.total : fc.total - avgInc) : null, remainingNeg: fc.total > avgInc,
+  };
+
+  return <HomeView v={{ fixedItems, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, recent, dayLabel, shortSymbol, shortMoney }} />;
 }

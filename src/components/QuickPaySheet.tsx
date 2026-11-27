@@ -1,16 +1,20 @@
 "use client";
-// Inicio: "Pagar suscripciones" abre un menú desde abajo (80% de la pantalla) para pagar sin salir de Inicio.
+// Inicio: botón compacto ("Suscripciones" / "Gastos fijos") que abre un menú desde abajo (80% de la pantalla)
+// para pagar sin salir de Inicio. Mismo patrón para suscripciones y gastos fijos.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { QuickPayResult } from "@/lib/subscription-actions";
 import { Icon, IconTile } from "./ui";
 import Amt from "./Amt";
 
-export type QuickSub = { id: string; name: string; amount: string; currency: string; next: string; due: boolean };
-type Props = { subs: QuickSub[]; accounts: { id: string; name: string; currency: string }[]; defaultAccountId: string; action: (fd: FormData) => Promise<QuickPayResult> };
+export type QuickItem = { id: string; name: string; amount: string; currency: string; next: string; due: boolean; detail?: string };
+export type QuickResult = { ok: true; name: string; amount: string; next: string } | { ok: false; error: string };
+type Props = {
+  title: string; label: string; icon: string; items: QuickItem[]; accounts: { id: string; name: string; currency: string }[]; defaultAccountId: string;
+  action: (fd: FormData) => Promise<QuickResult>; emptyText: string; createHref: string; createLabel: string;
+};
 
-export default function SubsQuickPay({ subs, accounts, defaultAccountId, action }: Props) {
+export default function QuickPaySheet({ title, label, icon, items: subs, accounts, defaultAccountId, action, emptyText, createHref, createLabel }: Props) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const [accountId, setAccountId] = useState(defaultAccountId);
@@ -47,30 +51,30 @@ export default function SubsQuickPay({ subs, accounts, defaultAccountId, action 
   return (
     <>
       <button type="button" onClick={() => { setError(null); ref.current?.showModal(); }} aria-haspopup="dialog"
-        className="card flex w-full shrink-0 items-center gap-3 !py-1.5 text-left transition active:scale-[.98]">
-        <IconTile icon="repeat" tone={due ? "blue" : "green"} size="sm" />
-        <span className="min-w-0 flex-1">
+        className="card flex w-full min-w-0 items-center gap-2 !px-2.5 !py-1.5 text-left transition active:scale-[.98]">
+        <IconTile icon={icon} tone={due ? "blue" : "green"} size="sm" />
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-[13px] font-bold tracking-tight">{label}</span>
           {due
-            ? <span className="flex items-center gap-1.5 text-[15px] font-bold"><span className="truncate">Pagar suscripciones</span><span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{due} por pagar</span></span>
-            : <span className="font-bold text-pos">Suscripciones al día</span>}
+            ? <span className="block truncate text-[11px] font-semibold text-primary">{due} por pagar</span>
+            : <span className="block truncate text-[11px] font-semibold text-pos">Al día</span>}
         </span>
-        <Icon name="chevronRight" className="hidden h-4 w-4 shrink-0 text-muted min-[400px]:block" />
       </button>
 
-      <dialog ref={ref} aria-label="Pagar suscripciones" className="sheet bg-transparent text-text backdrop:bg-black/50"
+      <dialog ref={ref} aria-label={title} className="sheet bg-transparent text-text backdrop:bg-black/50"
         onCancel={(e) => { e.preventDefault(); close(); }}
         onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
         <div className="relative flex h-[80dvh] flex-col rounded-t-[28px] bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-fab">
           <span aria-hidden="true" className="mx-auto block h-1.5 w-10 shrink-0 rounded-full bg-line" />
           <div className="mt-3 flex shrink-0 items-center justify-between">
-            <h2 className="text-lg font-extrabold">Pagar suscripciones</h2>
+            <h2 className="text-lg font-extrabold">{title}</h2>
             <button type="button" onClick={close} aria-label="Cerrar" className="rounded-full p-1.5 text-muted hover:bg-bg"><Icon name="x" className="h-5 w-5" /></button>
           </div>
 
           {subs.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-              <p className="text-sm text-muted">No tenés suscripciones activas</p>
-              <Link href="/suscripciones" className="btn">Crear suscripción</Link>
+              <p className="text-sm text-muted">{emptyText}</p>
+              <Link href={createHref} className="btn">{createLabel}</Link>
             </div>
           ) : (
             <>
@@ -89,10 +93,11 @@ export default function SubsQuickPay({ subs, accounts, defaultAccountId, action 
                   const other = acc && acc.currency !== s.currency;
                   return (
                     <li key={s.id} className="flex items-center gap-3 py-3">
-                      <IconTile icon="repeat" tone={s.due && !done ? "blue" : "gray"} size="sm" />
+                      <IconTile icon={icon} tone={s.due && !done ? "blue" : "gray"} size="sm" />
                       <span className="min-w-0 flex-1">
                         <span className={`block truncate font-semibold ${done ? "text-muted line-through" : ""}`}>{s.name}</span>
                         <span className="block text-xs text-muted"><b className="tabular-nums text-text"><Amt c={s.currency}>{s.amount}</Amt></b> · Próximo: {s.next}</span>
+                        {s.detail && <span className="block truncate text-[11px] text-muted">{s.detail}</span>}
                         {error?.id === s.id && <span role="alert" className="block text-xs font-medium text-neg">{error.text}</span>}
                         {other && !done && !flash && <span className="block text-[11px] text-muted">Elegí una cuenta en {s.currency.replace(/_/g, " ")}</span>}
                       </span>

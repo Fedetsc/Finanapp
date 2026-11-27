@@ -100,11 +100,11 @@ export function Card({ className = "", children, as: As = "div" }: { className?:
 }
 
 /** Card principal azul petróleo con el círculo decorativo. */
-export function HeroCard({ className = "", children }: { className?: string; children: React.ReactNode }) {
+export function HeroCard({ className = "", bodyClassName = "", children }: { className?: string; bodyClassName?: string; children: React.ReactNode }) {
   return (
     <div className={`relative overflow-hidden rounded-[24px] bg-primary p-6 text-white shadow-soft dark:ring-1 dark:ring-white/10 ${className}`}>
       <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-14 h-48 w-48 rounded-full bg-primary-2/80" />
-      <div className="relative">{children}</div>
+      <div className={`relative ${bodyClassName}`}>{children}</div>
     </div>
   );
 }

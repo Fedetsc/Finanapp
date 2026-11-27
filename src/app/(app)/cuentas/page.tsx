@@ -60,7 +60,7 @@ async function saveRate(fd: FormData) {
 }
 
 /** ver: "mias" (por defecto) | "todas" | id de otro miembro del hogar */
-export default async function Cuentas({ searchParams }: { searchParams: { e?: string; ok?: string; ver?: string; cotizacion?: string; eliminada?: string } }) {
+export default async function Cuentas({ searchParams }: { searchParams: { e?: string; ok?: string; ver?: string; cotizacion?: string; eliminada?: string; desde?: string } }) {
   const m = await requireMember();
   const where = { householdId: m.householdId };
   await accrueYields(m.householdId); // rendimientos pendientes (por si el cron no corrió)
@@ -80,14 +80,17 @@ export default async function Cuentas({ searchParams }: { searchParams: { e?: st
 
   const others = members.filter((x) => x.id !== m.id);
   const nameOf = new Map(members.map((x) => [x.id, x.name]));
-  const ver = searchParams.ver === "todas" || others.some((o) => o.id === searchParams.ver) ? searchParams.ver! : "mias";
+  // Sin filtro: todas las cuentas. Desde Inicio llega ?ver=<miembro> (mi id = "Mis cuentas").
+  const sp = searchParams.ver;
+  const ver = sp === m.id || sp === "mias" ? "mias" : others.some((o) => o.id === sp) ? sp! : "todas";
+  const fromHome = searchParams.desde === "inicio";
   const shown = accs.filter((a) => (ver === "todas" ? true : ver === "mias" ? a.ownerMemberId === m.id : a.ownerMemberId === ver));
-  const filters = [["mias", "Mis cuentas"], ["todas", "Todas"], ...others.map((o) => [o.id, `De ${o.name}`])];
+  const filters = [["todas", "Todas"], ["mias", "Mis cuentas"], ...others.map((o) => [o.id, `De ${o.name}`])];
   const empty = ver === "mias" ? "Todavía no tenés cuentas. Agregá la primera para registrar movimientos." : ver === "todas" ? "Todavía no hay cuentas en el hogar." : `${nameOf.get(ver)} todavía no tiene cuentas.`;
 
   return (
     <div className="space-y-4">
-      <PageHeader back={{ href: "/hogar", label: "Hogar" }} title="Cuentas" subtitle={m.household.name} right={<HideAmountsToggle />} />
+      <PageHeader back={fromHome ? { href: "/", label: "Inicio" } : { href: "/hogar", label: "Hogar" }} title="Cuentas" subtitle={m.household.name} right={<HideAmountsToggle />} />
       <Err e={searchParams.e} />
       {searchParams.eliminada && <Notice tone="ok">Cuenta eliminada.</Notice>}
       <form key={searchParams.ok} action={add} className="card grid gap-3 md:grid-cols-4">
@@ -101,7 +104,7 @@ export default async function Cuentas({ searchParams }: { searchParams: { e?: st
       </form>
       <nav aria-label="Filtrar cuentas" className="flex flex-wrap gap-2">
         {filters.map(([k, l]) => (
-          <Link key={k} href={k === "mias" ? "/cuentas" : `/cuentas?ver=${k}`} aria-current={ver === k ? "page" : undefined}
+          <Link key={k} href={`/cuentas${k === "todas" ? (fromHome ? "?desde=inicio" : "") : `?ver=${k}${fromHome ? "&desde=inicio" : ""}`}`} aria-current={ver === k ? "page" : undefined}
             className={`pill shrink-0 ${ver === k ? "pill-on" : ""}`}>{l}</Link>
         ))}
       </nav>
