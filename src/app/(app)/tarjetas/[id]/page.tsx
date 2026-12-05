@@ -198,42 +198,37 @@ export default async function Tarjeta({ params, searchParams }: { params: { id: 
         {purchases.length === 0 ? (
           <p className="card text-center text-sm text-muted">Todavía no hay compras en esta tarjeta.</p>
         ) : purchases.map((p) => (
-          <article key={p.id} className={`card space-y-1.5 !py-3 ${p.status === "CANCELLED" ? "opacity-60" : ""}`}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className={`truncate font-medium ${p.status === "CANCELLED" ? "line-through" : ""}`}>{p.description}</p>
-                <p className="text-xs text-muted">{fdate(p.purchaseDate)} · {p.installmentsPaid}/{p.installmentsCount} cuotas pagadas · {p.member.name}</p>
-              </div>
-              <div className="shrink-0 text-right">
-                <p className="font-semibold"><Amt>{fmt(p.totalAmount)}</Amt></p>
-                <p className="text-xs text-muted">{p.status === "PAID" ? "Pagada" : p.status === "CANCELLED" ? "Cancelada" : "Activa"}</p>
-              </div>
+          <article key={p.id} className={`rounded-[20px] border border-line/30 bg-surface px-4 py-3 shadow-card ${p.status === "CANCELLED" ? "opacity-60" : ""}`}>
+            {/* Línea 1: compra, total y cuotas pagadas. Línea 2: solo la próxima cuota + "Ver cuotas ›". */}
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="min-w-0 truncate text-sm font-semibold"><span className={p.status === "CANCELLED" ? "line-through" : ""}>{p.description}</span> <span className="text-xs font-medium text-sub">· {p.status === "CANCELLED" ? "Cancelada" : `${p.installmentsPaid}/${p.installmentsCount} pagadas`}</span></p>
+              <p className="shrink-0 text-sm font-bold tabular-nums"><Amt>{fmt(p.totalAmount)}</Amt></p>
             </div>
             {p.status !== "CANCELLED" && (() => {
-              // Resumen: solo la próxima cuota a pagar. El listado completo se despliega con "Ver cuotas".
               const next = p.installments.find((i) => i.status !== "PAID");
               return (
-                <details className="group text-xs">
+                <details className="group mt-1 text-xs">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                     {next
-                      ? <span className="min-w-0 truncate">Cuota {next.number}/{p.installmentsCount} · vence {fdate(next.dueDate)} · <b><Amt>{fmt(next.amount)}</Amt></b> · <span className={`rounded-full px-1.5 py-0.5 ${STATUS_CLS[next.status]}`}>{STATUS_LABEL[next.status]}</span></span>
-                      : <span className="text-pos">Todas las cuotas pagadas</span>}
+                      ? <span className="min-w-0 truncate text-muted">Cuota {next.number}/{p.installmentsCount} · vence {fdate(next.dueDate).slice(0, 5)} · <b className="text-white"><Amt>{fmt(next.amount)}</Amt></b> · <span className={`rounded-[4px] px-1.5 py-0.5 text-[9px] font-bold uppercase ${STATUS_CLS[next.status]}`}>{STATUS_LABEL[next.status]}</span></span>
+                      : <span className="font-semibold text-pos">Todas las cuotas pagadas</span>}
                     <span className="shrink-0 font-semibold text-primary"><span className="group-open:hidden">Ver cuotas ›</span><span className="hidden group-open:inline">Ocultar</span></span>
                   </summary>
-                  <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto overscroll-contain rounded-xl bg-bg p-2">
+                  <p className="mt-2 text-[10px] text-sub">Comprada el {fdate(p.purchaseDate)} · {p.member.name}</p>
+                  <ul className="mt-1.5 max-h-52 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl bg-bg/60 p-2.5">
                     {p.installments.map((i) => (
                       <li key={i.id} className="flex items-center justify-between gap-2">
-                        <span>Cuota {i.number} · vence {fdate(i.dueDate)}</span>
-                        <span className="flex items-center gap-2"><span><Amt>{fmt(i.amount)}</Amt></span><span className={`rounded-full px-2 py-0.5 ${STATUS_CLS[i.status]}`}>{STATUS_LABEL[i.status]}</span></span>
+                        <span className="text-muted">Cuota {i.number} · vence {fdate(i.dueDate)}</span>
+                        <span className="flex items-center gap-2"><b className="tabular-nums"><Amt>{fmt(i.amount)}</Amt></b><span className={`rounded-[4px] px-1.5 py-0.5 text-[9px] font-bold uppercase ${STATUS_CLS[i.status]}`}>{STATUS_LABEL[i.status]}</span></span>
                       </li>
                     ))}
                   </ul>
+                  {own && p.status === "ACTIVE" && p.installmentsPaid === 0 && (
+                    <form action={cancel} className="mt-2"><input type="hidden" name="cardId" value={card.id} /><input type="hidden" name="id" value={p.id} /><button className="text-xs font-semibold text-sub hover:text-neg">Cancelar compra</button></form>
+                  )}
                 </details>
               );
             })()}
-            {own && p.status === "ACTIVE" && p.installmentsPaid === 0 && (
-              <form action={cancel}><input type="hidden" name="cardId" value={card.id} /><input type="hidden" name="id" value={p.id} /><button className="text-xs text-muted hover:text-neg">Cancelar compra</button></form>
-            )}
           </article>
         ))}
       </section>

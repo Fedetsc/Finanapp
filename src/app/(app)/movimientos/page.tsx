@@ -10,6 +10,7 @@ import { accrueYields } from "@/lib/yields";
 import MovementRow from "@/components/MovementRow";
 import SubmitButton from "@/components/SubmitButton";
 import { Empty, Icon, Notice, PageHeader } from "@/components/ui";
+import { SegmentedControl } from "@/components/ds";
 import Err from "@/components/Err";
 import CalendarView from "./calendar";
 
@@ -98,12 +99,8 @@ export default async function Movimientos({ searchParams: sp }: { searchParams: 
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Movimientos" subtitle={m.household.name} right={
-        <nav aria-label="Vista" className="flex shrink-0 rounded-full bg-surface p-1 text-xs font-semibold shadow-soft">
-          <Link href="/movimientos" className="rounded-full px-3 py-1.5 text-muted hover:text-text">Calendario</Link>
-          <span aria-current="page" className="rounded-full bg-primary px-3 py-1.5 text-white">Lista</span>
-        </nav>
-      } />
+      <PageHeader title="Movimientos" subtitle="Historial" />
+      <SegmentedControl label="Vista" value="lista" items={[{ value: "calendario", label: "Calendario", href: "/movimientos" }, { value: "lista", label: "Lista", href: "/movimientos?vista=lista" }]} />
       <Err e={sp.e} />
       {sp.ok && <Notice tone="ok">Movimiento guardado.</Notice>}
 

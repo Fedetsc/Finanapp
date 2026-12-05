@@ -27,7 +27,7 @@ function Chart({ income, spend, labels }: { income: bigint; spend: bigint[]; lab
         {labels.map((l, i) => <text key={i} x={x(i)} y={Hh + 12} textAnchor="middle" fontSize="10" fill="rgb(var(--muted))">{l}</text>)}
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-x-4 text-[11px] text-muted">
-        <span><span className="text-pos">- -</span> Ingreso promedio</span><span><span className="text-neg">—</span> Gastos + compra</span>{cross >= 0 && <span className="font-semibold text-neg">● No alcanza desde {labels[cross]}</span>}
+        <span><span className="text-pos">- -</span> Ingreso promedio</span><span><span className="text-neg">—</span> Gastos + nueva compra</span>{cross >= 0 && <span className="font-semibold text-neg">● No alcanza desde {labels[cross]}</span>}
       </figcaption>
     </figure>
   );
@@ -57,26 +57,28 @@ export default async function Proyeccion({ searchParams: sp }: { searchParams: S
     const per = plan.load.find((x) => x > 0n) ?? 0n;
     // Qué compra en cuotas termina antes de que alcance (para el consejo de esperar).
     const freed = (k: number) => [...d.ends].filter((e) => e.idx < k).pop();
-    const tip = v.kind === "no" && v.wait ? (() => { const e = freed(v.wait.start); return <>Si esperás a <b>{monthYear(v.wait.start)}</b>{e ? <> cuando termina <b>{e.name}</b> (libera <Amt>{fmt(e.monthly)}</Amt> por mes)</> : null}, podés comprarlo en <b>{v.wait.n} {v.wait.n === 1 ? "pago" : "cuotas"}</b> de <Amt>{fmt(v.wait.per)}</Amt> sin pasarte.</>; })() : null;
-    const box = v.kind === "yes" ? "bg-mint-soft text-pos" : v.kind === "better" ? "bg-[#FFF4E0] text-[#9A5B00] dark:bg-warn/15 dark:text-[#FCD34D]" : "bg-[#FDECEE] text-neg dark:bg-neg/15";
+    const tip = v.kind === "no" && v.wait ? (() => { const e = freed(v.wait.start); const plan = <><b>{v.wait.n} {v.wait.n === 1 ? "pago" : "cuotas"}</b> de <Amt>{fmt(v.wait.per)}</Amt></>; return e
+      ? <>Cuando termines de pagar <b>{e.name}</b> en <b>{monthYear(e.idx)}</b> liberás <Amt>{fmt(e.monthly)}</Amt> por mes y ahí sí podés: desde {monthYear(v.wait.start)} en {plan}.</>
+      : <>Si esperás a <b>{monthYear(v.wait.start)}</b> podés comprarlo en {plan} sin pasarte.</>; })() : null;
+    const box = v.kind === "yes" ? "border-pos/30 bg-pos/10 text-pos" : v.kind === "better" ? "border-warn/30 bg-warn/10 text-warn" : "border-neg/30 bg-neg/10 text-neg";
     result = (
       <section className="space-y-3">
-        <div className={`rounded-2xl px-4 py-3 ${box}`}>
-          {v.kind === "yes" && <p className="text-lg font-extrabold">✅ Sí, podés. Te queda <Amt>{fmt(v.left)}</Amt> al mes después de pagarlo.</p>}
+        <div className={`rounded-[20px] border px-5 py-4 ${box}`}>
+          {v.kind === "yes" && <p className="text-xl font-bold leading-snug">✅ Sí, podés. Te queda <Amt>{fmt(v.left)}</Amt> al mes después de pagarlo.</p>}
           {v.kind === "better" && (
             <>
-              <p className="text-lg font-extrabold">⚠️ Sí, pero mejor en {v.options[v.options.length - 1].n} cuotas.</p>
+              <p className="text-xl font-bold leading-snug">⚠️ Sí, pero mejor en {v.options[v.options.length - 1].n} cuotas.</p>
               <p className="mt-1 text-sm">{v.options.map((o, i) => <span key={o.n}>{i > 0 && " "}Si lo comprás en {o.n} cuotas, te queda <b><Amt>{fmt(o.left)}</Amt></b>.</span>)}</p>
             </>
           )}
           {v.kind === "no" && (
             <>
-              <p className="text-lg font-extrabold">❌ No conviene ahora. Te pasarías por <Amt>{fmt(v.over)}</Amt>.</p>
-              {tip ? <p className="mt-1 text-sm">{tip}</p> : <p className="mt-1 text-sm">Ni esperando 12 meses alcanza con estos ingresos y gastos.</p>}
+              <p className="text-xl font-bold leading-snug">❌ No conviene ahora. Te pasarías por <Amt>{fmt(v.over)}</Amt>.</p>
+              {tip ? <p className="mt-1.5 text-sm text-white/90">{tip}</p> : <p className="mt-1 text-sm">Ni esperando 12 meses alcanza con estos ingresos y gastos.</p>}
             </>
           )}
         </div>
-        <div className="card space-y-2 !p-3">
+        <div className="space-y-2 rounded-[20px] border border-line/30 bg-surface p-5 shadow-card">
           <p className="text-sm"><b>{que}</b>: <Amt>{fmt(total)}</Amt> {card ? <>en {plan.n} {plan.n === 1 ? "pago" : "cuotas"} de <Amt>{fmt(per)}</Amt> con {card.name} {card.bank}</> : "con efectivo / débito este mes"}.</p>
           {card && plan.first && <p className="text-xs text-muted">Primera cuota impacta en cierre <b>{fdate(plan.first.closing)}</b> (vence {fdate(plan.first.due)}).</p>}
           <Chart income={d.income} spend={spend} labels={Array.from({ length: 6 }, (_, i) => label(i))} />
@@ -88,22 +90,22 @@ export default async function Proyeccion({ searchParams: sp }: { searchParams: S
 
   return (
     <div className="space-y-3">
-      <PageHeader back={{ href: "/hogar", label: "Volver" }} title="Proyección de gasto" subtitle="¿Puedo hacer esta compra?" />
+      <PageHeader back={{ href: "/hogar", label: "Volver" }} title="Proyección de gasto" subtitle="Análisis · ¿Puedo hacer esta compra?" />
 
-      <form method="get" className="card grid grid-cols-2 gap-2 !p-3">
+      <form method="get" className="grid grid-cols-2 gap-3 rounded-[20px] border border-line/30 bg-surface p-5 shadow-card">
         <input name="que" defaultValue={sp.que} maxLength={60} placeholder="¿Qué querés comprar? (ej. Heladera)" aria-label="Qué querés comprar" className="input col-span-2 !py-2" />
         <input name="monto" required defaultValue={sp.monto} inputMode="decimal" placeholder="Monto total (ej. 600.000)" aria-label="Monto total" className="input col-span-2 !py-2" />
-        <label className="text-[11px] text-muted">¿En cuántas cuotas?
+        <label className="text-[10px] font-semibold uppercase tracking-wider text-sub">¿En cuántas cuotas?
           <select name="cuotas" defaultValue={cuotasSel} className="input mt-0.5 !py-2">{["1", "3", "6", "12"].map((c) => <option key={c} value={c}>{c === "1" ? "1 pago" : `${c} cuotas`}</option>)}<option value="otro">Otro</option></select>
         </label>
-        <label className="text-[11px] text-muted">¿Con qué tarjeta?
+        <label className="text-[10px] font-semibold uppercase tracking-wider text-sub">¿Con qué tarjeta?
           <select name="tarjeta" defaultValue={card?.id ?? "debito"} className="input mt-0.5 !py-2">
             <option value="debito">Efectivo / Débito</option>
             {d.cards.map((c) => <option key={c.id} value={c.id}>{c.name} {c.bank} · {c.owner.name}</option>)}
           </select>
         </label>
         {cuotasSel === "otro" && <input name="otras" defaultValue={sp.otras} inputMode="numeric" placeholder="Cantidad de cuotas" aria-label="Cantidad de cuotas" className="input col-span-2 !py-2" />}
-        <button className="btn col-span-2">Calcular si puedo</button>
+        <button className="btn col-span-2 w-full">Calcular si puedo</button>
         <p className="col-span-2 text-[11px] text-muted">
           Ingreso promedio (3 meses): <b className="text-text"><Amt>{fmt(d.income)}</Amt></b> · Gasto variable ≈ <Amt>{fmt(d.variable / BigInt(30))}</Amt> por día · Comprometido este mes: <Amt>{fmt(d.base[0])}</Amt>
         </p>

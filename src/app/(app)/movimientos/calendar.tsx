@@ -6,7 +6,8 @@ import { monthCalendar } from "@/lib/calendar";
 import MovementRow from "@/components/MovementRow";
 import AutoSubmitSelect from "@/components/AutoSubmitSelect";
 import Amt from "@/components/Amt";
-import { Icon } from "@/components/ui";
+import { Icon, PageHeader } from "@/components/ui";
+import { SegmentedControl, StatCard } from "@/components/ds";
 
 type Search = { mes?: string; dia?: string; quien?: string; cat?: string };
 const shift = (ym: string, n: number) => { const d = new Date(ym + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
@@ -52,83 +53,78 @@ export default async function CalendarView({ m, sp, members, categories }: {
 
   return (
     <div className="space-y-3">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[26px] font-extrabold leading-tight tracking-tight">Calendario</h1>
-          <p className="truncate text-xs text-muted">{names.length <= 2 ? names.join(" y ") : m.household.name}</p>
-        </div>
-        <nav aria-label="Vista" className="flex shrink-0 rounded-full bg-surface p-1 text-xs font-semibold shadow-soft">
-          <span aria-current="page" className="rounded-full bg-primary px-3 py-1.5 text-white">Calendario</span>
-          <Link href={`/movimientos?vista=lista`} className="rounded-full px-3 py-1.5 text-muted hover:text-text">Lista</Link>
-        </nav>
-      </header>
+      <PageHeader title="Calendario" subtitle={names.length <= 2 ? names.join(" y ") : m.household.name} />
+      <SegmentedControl label="Vista" value="calendario" items={[{ value: "calendario", label: "Calendario", href: "/movimientos" }, { value: "lista", label: "Lista", href: "/movimientos?vista=lista" }]} />
 
-      <div className="grid grid-cols-2 gap-2">
-        <div className="card !p-3"><p className="text-[11px] text-muted">Disponible hoy</p><p className={`text-lg font-extrabold tabular-nums ${cal.availableToday < 0n ? "text-neg" : ""}`}><Amt>{fmt(cal.availableToday)}</Amt></p></div>
-        <div className="card !p-3"><p className="text-[11px] text-muted">Proyectado fin de {MONTHS[M - 1].toLowerCase()}</p><p className={`text-lg font-extrabold tabular-nums ${cal.projectedEnd < 0n ? "text-neg" : cal.projectedEnd <= cal.cushion ? "text-warn" : "text-pos"}`}><Amt>{fmt(cal.projectedEnd)}</Amt></p></div>
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard label="Disponible hoy" value={<span className={cal.availableToday < 0n ? "text-neg" : ""}><Amt>{fmt(cal.availableToday)}</Amt></span>} />
+        <StatCard label={`Proyectado fin de ${MONTHS[M - 1].toLowerCase().slice(0, 3)}`} value={<span className={cal.projectedEnd < 0n ? "text-neg" : cal.projectedEnd <= cal.cushion ? "text-warn" : "text-pos"}><Amt>{fmt(cal.projectedEnd)}</Amt></span>} />
       </div>
 
-      <section className="card !p-3">
-        <div className="flex items-center justify-between gap-2">
-          <Link href={href({ mes: shift(mes, -1) })} scroll={false} aria-label="Mes anterior" className="rounded-full p-1.5 hover:bg-bg"><Icon name="chevronLeft" className="h-5 w-5" /></Link>
-          <form method="get" action="/movimientos" className="min-w-0">
-            {quien && <input type="hidden" name="quien" value={quien} />}
-            {cat && <input type="hidden" name="cat" value={cat} />}
-            <AutoSubmitSelect name="mes" defaultValue={mes} aria-label="Mes" className="rounded-xl bg-transparent px-2 py-1 text-center text-base font-bold">
-              {monthOpts.map((k) => <option key={k} value={k}>{MONTHS[Number(k.slice(5)) - 1]} {k.slice(0, 4)}</option>)}
-            </AutoSubmitSelect>
-          </form>
-          <Link href={href({ mes: shift(mes, 1) })} scroll={false} aria-label="Mes siguiente" className="rounded-full p-1.5 hover:bg-bg"><Icon name="chevronRight" className="h-5 w-5" /></Link>
+      <div className="flex items-center justify-between gap-2">
+        <form method="get" action="/movimientos" className="min-w-0">
+          {quien && <input type="hidden" name="quien" value={quien} />}
+          {cat && <input type="hidden" name="cat" value={cat} />}
+          <AutoSubmitSelect name="mes" defaultValue={mes} aria-label="Mes" className="-ml-1 rounded-lg bg-transparent px-1 py-0.5 text-lg font-bold">
+            {monthOpts.map((k) => <option key={k} value={k}>{MONTHS[Number(k.slice(5)) - 1]} {k.slice(0, 4)}</option>)}
+          </AutoSubmitSelect>
+        </form>
+        <div className="flex items-center gap-1">
+          <Link href={href({ mes: shift(mes, -1) })} scroll={false} aria-label="Mes anterior" className="rounded-lg p-1.5 text-muted hover:text-white active:scale-95"><Icon name="chevronLeft" className="h-5 w-5" /></Link>
+          <Link href={href({ mes: shift(mes, 1) })} scroll={false} aria-label="Mes siguiente" className="rounded-lg p-1.5 text-muted hover:text-white active:scale-95"><Icon name="chevronRight" className="h-5 w-5" /></Link>
         </div>
-        <div className="mt-2 grid grid-cols-7 text-center text-[11px] font-semibold text-muted">{["D", "L", "M", "M", "J", "V", "S"].map((d, i) => <span key={i}>{d}</span>)}</div>
-        <ol className="mt-1 grid grid-cols-7 gap-1">
+      </div>
+
+      <section className="rounded-[20px] border border-line/30 bg-surface p-4 shadow-card">
+        <div className="grid grid-cols-7 text-center text-[10px] font-bold uppercase text-sub">{["D", "L", "M", "M", "J", "V", "S"].map((d, i) => <span key={i}>{d}</span>)}</div>
+        <ol className="mt-2 grid grid-cols-7 gap-1">
           {Array.from({ length: lead }, (_, i) => <li key={`v${i}`} aria-hidden="true" />)}
           {cal.days.map((c) => {
             const sel = c.iso === dia, isToday = c.iso === todayIso;
             return (
               <li key={c.iso}>
                 <Link href={href({ mes, dia: c.iso })} scroll={false} aria-current={sel ? "date" : undefined} aria-label={`${c.day}: saldo ${fmt(c.end)}`}
-                  className={`flex h-12 flex-col items-center justify-center rounded-xl border-2 transition ${sel ? "border-mint bg-mint/10" : isToday ? "border-line" : "border-transparent hover:bg-bg"}`}>
-                  <span className={`text-sm font-bold leading-none ${isToday ? "text-primary" : ""}`}>{c.day}</span>
-                  <span className={`mt-1 text-[10px] font-semibold leading-none tabular-nums ${LEVEL[c.level]} ${c.future ? "opacity-80" : ""}`}><Amt mask="•••">{short(c.end)}</Amt></span>
+                  className={`flex h-11 flex-col items-center justify-center rounded-xl transition active:scale-95 ${sel ? "bg-primary text-white shadow-btn" : isToday ? "ring-1 ring-primary/60" : "hover:bg-tag/30"}`}>
+                  <span className={`text-sm font-semibold leading-none ${isToday && !sel ? "text-primary" : ""}`}>{c.day}</span>
+                  <span className={`mt-1 text-[9px] font-bold leading-none tabular-nums ${sel ? "text-white" : LEVEL[c.level]} ${c.future && !sel ? "opacity-80" : ""}`}><Amt mask="•••">{short(c.end)}</Amt></span>
                 </Link>
               </li>
             );
           })}
         </ol>
-        <p className="mt-2 flex flex-wrap justify-center gap-x-3 text-[11px] text-muted">
+        <p className="mt-3 flex flex-wrap justify-center gap-x-3 text-[10px] font-medium text-sub">
           <span><span className="text-pos">●</span> Saludable</span><span><span className="text-warn">●</span> Bajo el colchón</span><span><span className="text-neg">●</span> Negativo</span>
         </p>
       </section>
 
       <form method="get" action="/movimientos" className="grid grid-cols-2 gap-2" aria-label="Filtros del día">
         <input type="hidden" name="mes" value={mes} /><input type="hidden" name="dia" value={dia} />
-        <AutoSubmitSelect name="quien" defaultValue={quien ?? ""} aria-label="Miembro" className="input !py-1.5 text-sm">
+        <AutoSubmitSelect name="quien" defaultValue={quien ?? ""} aria-label="Miembro" className="input !rounded-lg !py-1 text-xs">
           <option value="">Todos los miembros</option>
           {members.map((p) => <option key={p.id} value={p.id}>{p.id === m.id ? `${p.name} (yo)` : p.name}</option>)}
         </AutoSubmitSelect>
-        <AutoSubmitSelect name="cat" defaultValue={cat ?? ""} aria-label="Categoría" className="input !py-1.5 text-sm">
+        <AutoSubmitSelect name="cat" defaultValue={cat ?? ""} aria-label="Categoría" className="input !rounded-lg !py-1 text-xs">
           <option value="">Todas las categorías</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </AutoSubmitSelect>
       </form>
 
-      <section className="card">
+      <section className="rounded-[20px] border border-line/30 bg-surface p-4 shadow-card">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="font-bold">{WEEK[dayDate.getUTCDay()]} {dayDate.getUTCDate()} de {MONTHS[dayDate.getUTCMonth()].toLowerCase()}</h2>
+            <h2 className="text-sm font-bold">{WEEK[dayDate.getUTCDay()]} {dayDate.getUTCDate()} de {MONTHS[dayDate.getUTCMonth()].toLowerCase()}</h2>
             <p className="text-xs text-muted">Saldo al iniciar el día <b className="tabular-nums text-text"><Amt>{fmt(cal.startOf(dia))}</Amt></b></p>
           </div>
-          <Link href={`/movimientos/nuevo?fecha=${dia}`} className="pill shrink-0"><Icon name="plus" className="h-4 w-4" />Agregar</Link>
+          <Link href={`/movimientos/nuevo?fecha=${dia}`} className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-white shadow-btn transition active:scale-95"><Icon name="plus" className="h-4 w-4" />Agregar</Link>
         </div>
         {dayTx.length === 0 && scheduled.length === 0 ? (
           <p className="mt-3 text-sm text-muted">Sin movimientos este día.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-line">
+          <ul className="mt-2 divide-y divide-line/30">
             {dayTx.map((t) => <li key={t.id}><MovementRow t={t} compact /></li>)}
             {scheduled.map((s, i) => (
               <li key={`s${i}`} className="flex items-center justify-between gap-2 py-2 text-sm">
-                <span className="min-w-0 truncate"><span className="mr-1.5 rounded-full bg-bg px-1.5 py-0.5 text-[10px] font-semibold text-muted">{s.kind === "ingreso" ? "Esperado" : "Programado"}</span>{s.name}</span>
+                <span className="min-w-0 truncate"><span className="mr-1.5 rounded-[4px] bg-tag px-1.5 py-0.5 text-[8px] font-bold uppercase text-muted">{s.kind === "ingreso" ? "Esperado" : "Programado"}</span>{s.name}</span>
                 <b className={`shrink-0 tabular-nums ${s.amount < 0n ? "text-neg" : "text-pos"}`}>{s.amount < 0n ? "-" : "+"}<Amt>{fmt(s.amount < 0n ? -s.amount : s.amount)}</Amt></b>
               </li>
             ))}

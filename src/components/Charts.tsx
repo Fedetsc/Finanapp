@@ -1,11 +1,11 @@
 "use client";
-import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { CHART, type Slice } from "@/lib/chart-colors";
 import Amt, { MASK } from "./Amt";
 import { useAmountsHidden } from "./HideAmounts";
 
 const tip = {
-  contentStyle: { background: "rgb(var(--surface))", border: "1px solid rgb(var(--line))", borderRadius: 14, fontSize: 12, boxShadow: "0 6px 20px rgba(16,24,40,.08)" },
+  contentStyle: { background: "rgb(var(--surface))", border: "1px solid rgb(var(--line))", borderRadius: 14, fontSize: 12, boxShadow: "0 4px 20px rgba(0,0,0,0.25)" },
   itemStyle: { color: "rgb(var(--text))" },
   labelStyle: { color: "rgb(var(--muted))" },
 };
@@ -106,6 +106,30 @@ export function MiniDonut({ pie }: { pie: Slice[] }) {
           </Pie>
           <Tooltip {...tip} formatter={format} />
         </PieChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Evolución del saldo (Resumen): área azul como "Historial de balance" de UX Pilot. mini = sin ejes. */
+export function BalanceArea({ points, mini = false }: { points: { mes: string; Saldo: number }[]; mini?: boolean }) {
+  const format = useMoneyFormatter();
+  return (
+    <div className={mini ? "h-full min-h-0" : "h-56"}>
+      <ResponsiveContainer>
+        <AreaChart data={points} margin={mini ? { top: 4, right: 0, bottom: 0, left: 0 } : { top: 8, right: 8, bottom: 0, left: 0 }}>
+          <defs>
+            <linearGradient id={mini ? "bal-mini" : "bal"} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="rgb(var(--primary))" stopOpacity={0.3} />
+              <stop offset="100%" stopColor="rgb(var(--primary))" stopOpacity={0.05} />
+            </linearGradient>
+          </defs>
+          {!mini && <CartesianGrid vertical={false} stroke={CHART.grid} strokeOpacity={0.5} />}
+          <XAxis dataKey="mes" hide={mini} tick={{ fontSize: 10, fill: CHART.axis }} axisLine={false} tickLine={false} />
+          <YAxis hide domain={["auto", "auto"]} />
+          <Tooltip {...tip} formatter={format} />
+          <Area type="monotone" dataKey="Saldo" stroke="rgb(var(--primary))" strokeWidth={mini ? 2 : 3} fill={`url(#${mini ? "bal-mini" : "bal"})`} dot={mini ? false : { r: 3, fill: "rgb(var(--primary))" }} />
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );

@@ -1,154 +1,152 @@
-// Vista de Inicio (sin consultas: la página le pasa los datos ya calculados).
+// Inicio (diseño UX Pilot, uxpilot-reference/inicio). Sin consultas: la página le pasa los datos ya calculados.
+// Entra entero en 390x844 sin scroll vertical:
+//   1. Header de 1 línea: mes/año · ojito · avatar.
+//   2. Tarjeta principal deslizable (Mi plata | Tarjetas), misma altura, sin scroll interno.
+//   3. Ingresos | Gastos + barra de % gastado.
+//   4. UNA tarjeta "Qué tengo que pagar" [Este mes | Próximo mes] + badges de suscripciones y gastos fijos.
+//   5. Accesos: Proyección de gasto y Calendario.
+// Cada dato aparece una sola vez (US$ MEP, fijos, proyección).
 import Link from "next/link";
 import HideAmountsToggle from "./HideAmounts";
-import { HeroCard, Icon } from "./ui";
+import { Avatar, HeroCard, Icon, IconTile } from "./ui";
+import { ProgressBar } from "./ds";
 import Amt, { MASK } from "./Amt";
 import GoalBar from "./GoalBar";
 import GoalAlerts, { type GoalAlert } from "./GoalAlerts";
-import QuickPaySheet, { type QuickItem, type QuickResult } from "./QuickPaySheet";
+import { type QuickItem, type QuickResult } from "./QuickPaySheet";
 import HeroSwiper from "./HeroSwiper";
 import CardsSlide, { type CardsData } from "./CardsSlide";
-import FixedForecast, { type ForecastData } from "./FixedForecast";
-import FixedChecklist, { type CheckItem } from "./FixedChecklist";
+import PayCard, { type CheckItem, type ForecastData } from "./PayCard";
 import { payFixedQuick } from "@/lib/fixed-actions";
 import NoPageScroll from "./NoPageScroll";
 import QuickAdd from "./QuickAdd";
 import { quickAdd } from "@/lib/quick-actions";
 import { fmt } from "@/lib/util";
-import { money } from "@/lib/currency";
 import { paySubscriptionQuick } from "@/lib/subscription-actions";
 import type { GoalView } from "@/lib/goals";
 
-type Person = { id: string; name: string; ars: bigint; foreign: [string, bigint][] };
+type Person = { id: string; name: string; ars: bigint };
 type Opt = { id: string; name: string };
 export type HomeData = {
+  me: string;
   inc: bigint; exp: bigint;
   quick: { categories: Opt[]; top: { INCOME: Opt[]; EXPENSE: Opt[] }; lastAccount: { INCOME: string | null; EXPENSE: string | null } };
   alerts: GoalAlert[]; monthNum: string; foreignTotals: [string, bigint][]; total: bigint; balance: bigint; disponible: bigint; ahorrado: bigint;
-  people: Person[]; hGoal: GoalView | undefined; mGoals: GoalView[]; nameOf: Map<string, string>;
+  people: Person[]; goal: GoalView | undefined; goalWho: string;
   checklist: { monthLabel: string; items: CheckItem[] };
-  quickSubs: QuickItem[]; fixedItems: QuickItem[]; defaultFixedAccount: string; forecast: ForecastData; cards: CardsData; ownAccounts: { id: string; name: string; currency: string }[]; defaultPayAccount: string;
+  quickSubs: QuickItem[]; defaultFixedAccount: string; forecast: ForecastData; cards: CardsData; ownAccounts: { id: string; name: string; currency: string }[]; defaultPayAccount: string;
   shortSymbol: (c: string) => string; shortMoney: (v: bigint, c: string) => string;
 };
 
 type PayAction = (fd: FormData) => Promise<QuickResult>;
 export default function HomeView({ v, payAction = paySubscriptionQuick, payFixedAction = payFixedQuick }: { v: HomeData; payAction?: PayAction; payFixedAction?: PayAction }) {
-  const { checklist, fixedItems, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, shortSymbol, shortMoney } = v;
+  const { me, checklist, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, goal, goalWho, quickSubs, ownAccounts, defaultPayAccount, shortSymbol, shortMoney } = v;
   // % gastado de lo que entró este mes. Sin ingresos y con gastos: 100%.
   const pct = inc > 0n ? Number((exp * 100n) / inc) : exp > 0n ? 100 : 0;
-  const barColor = pct > 100 ? "bg-neg" : pct > 85 ? "bg-[#F97316]" : pct > 60 ? "bg-warn" : "bg-pos";
   const spendText = inc === 0n
     ? (exp > 0n ? "Sin ingresos este mes" : "Sin ingresos ni gastos este mes")
-    : pct > 100 ? `Te pasaste ${pct - 100}% de tus ingresos` : `Gastaste ${pct}% de lo que ingresaste · Te queda ${100 - pct}%`;
+    : pct > 100 ? `Te pasaste ${pct - 100}% de lo que ingresaste` : `Gastaste ${pct}% de lo que ingresaste`;
+
+  const plata = (
+    <HeroCard key="plata" className="!pb-5 !pt-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-muted">{foreignTotals.length ? "Total ARS" : "Saldo total"}</p>
+          <p className="mt-0.5 truncate text-[32px] font-bold leading-none tracking-tight tabular-nums min-[380px]:text-4xl"><Amt>{fmt(total)}</Amt></p>
+        </div>
+        <IconTile icon="wallet" tone="blue" size="sm" />
+      </div>
+      <span className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${balance >= 0n ? "bg-pos/10 text-pos" : "bg-neg/10 text-neg"}`}>
+        <Icon name="trend" className="h-3 w-3" />{balance >= 0n ? "+ " : "- "}<Amt>{fmt(balance >= 0n ? balance : -balance)}</Amt> este mes
+      </span>
+      <dl className="mt-2.5 grid grid-cols-2">
+        <div className="min-w-0 pr-3"><dt className="text-[10px] font-medium uppercase tracking-wider text-sub">Disponible</dt><dd className="truncate text-sm font-bold tabular-nums">{<Amt>{fmt(disponible)}</Amt>}</dd></div>
+        <div className="min-w-0 border-l border-line/50 pl-3"><dt className="text-[10px] font-medium uppercase tracking-wider text-sub">Ahorrado</dt><dd className="truncate text-sm font-bold tabular-nums"><Amt>{fmt(ahorrado)}</Amt></dd></div>
+      </dl>
+      <div className="mt-2.5 border-t border-line/30 pt-2">
+        <p className="text-[10px] font-medium uppercase tracking-wider text-sub">En las cuentas de cada uno</p>
+        <ul className="mt-0.5">
+          {people.map((p) => (
+            <li key={p.id}>
+              <Link href={`/cuentas?ver=${p.id}&desde=inicio`} aria-label={`Ver las cuentas de ${p.name}`} className="flex items-center gap-2 py-0.5 text-xs transition active:scale-95">
+                <span className="min-w-0 flex-1 truncate text-muted">{p.name}</span>
+                <b className="tabular-nums"><Amt>{fmt(p.ars)}</Amt></b>
+                <Icon name="chevronRight" className="h-3.5 w-3.5 shrink-0 text-sub" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {/* Una sola línea: objetivo (o "Definir objetivo") + saldo en otras monedas, UNA vez. */}
+      <div className="mt-1 flex items-center justify-between gap-3 text-xs">
+        {goal ? (
+          <Link href="/hogar/objetivo" className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="shrink-0 text-muted">{goalWho}</span>
+            <span className="min-w-0 flex-1"><GoalBar pct={goal.pct} level={goal.level} size="sm" label={`Objetivo de gastos (${goalWho})`} /></span>
+            <span className={`shrink-0 font-semibold tabular-nums ${goal.level === "over" ? "text-neg" : goal.level === "warn" ? "text-warn" : "text-muted"}`}>{goal.pct}%</span>
+          </Link>
+        ) : (
+          <Link href="/hogar/objetivo" className="inline-flex items-center gap-1 font-semibold text-primary active:scale-95"><Icon name="target" className="h-3.5 w-3.5" />Definir objetivo</Link>
+        )}
+        {foreignTotals.length > 0 && (
+          <span className="shrink-0 font-semibold text-muted tabular-nums">
+            {foreignTotals.map(([c, val], k) => <span key={c}>{k > 0 && " · "}<Amt c={c} mask={`${shortSymbol(c)} ${MASK}`}>{shortMoney(val, c)}</Amt></span>)}
+          </span>
+        )}
+      </div>
+    </HeroCard>
+  );
 
   return (
-    <div className="-mb-32 -mt-6 flex h-[100dvh] flex-col gap-2 overflow-hidden pb-[calc(5.25rem+env(safe-area-inset-bottom))] pt-2.5 md:m-0 md:h-auto md:gap-4 md:overflow-visible md:p-0">
+    <div className="relative -mx-4 -mb-32 -mt-6 flex h-[100dvh] flex-col gap-2.5 overflow-hidden px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:m-0 md:h-auto md:gap-4 md:overflow-visible md:p-0">
       <NoPageScroll />
-      <GoalAlerts alerts={alerts} />
+      {/* Avisos de objetivo: flotan arriba, no empujan el contenido. */}
+      <div className="pointer-events-none absolute inset-x-4 top-16 z-20 [&>*]:pointer-events-auto"><GoalAlerts alerts={alerts} /></div>
 
-      <HeroSwiper labels={["Saldos", "Tarjetas de crédito"]} slides={[
-      <HeroCard key="saldos" className="!rounded-[20px] !p-3">
-        {/* 3. Mes y año en números + ojito */}
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs font-semibold tabular-nums text-white/60">{monthNum}</p>
-          <HideAmountsToggle tone="light" className="!h-7 !w-7" />
+      {/* 1. Header de una línea */}
+      <header className="flex shrink-0 items-center justify-between gap-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <h1 className="text-lg font-bold tabular-nums">{monthNum}</h1>
+        <div className="flex items-center gap-2">
+          <HideAmountsToggle />
+          <Link href="/hogar/ajustes" aria-label="Tu cuenta y ajustes"><Avatar name={me} /></Link>
         </div>
-        <p className="-mt-1 text-xs text-white/70">{foreignTotals.length ? "Total ARS" : "Saldo total"}</p>
-        <p className="text-[26px] font-extrabold leading-none tracking-tight tabular-nums"><Amt>{fmt(total)}</Amt></p>
-        <span className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${balance >= 0n ? "bg-mint/20 text-mint" : "bg-[#FDECEE]/20 text-[#FFB3B6]"}`}>
-          <Icon name="trend" className="h-3 w-3" />{balance >= 0n ? "+" : ""}<Amt>{fmt(balance)}</Amt> este mes
-        </span>
-        <dl className="mt-1.5 grid grid-cols-2 gap-2">
-          <div className="rounded-xl bg-white/10 px-2.5 py-1.5"><dt className="text-[10px] text-white/60">Disponible para gastar</dt><dd className="text-sm font-bold tabular-nums"><Amt>{fmt(disponible)}</Amt></dd></div>
-          <div className="rounded-xl bg-white/10 px-2.5 py-1.5"><dt className="text-[10px] text-white/60">Ahorrado</dt><dd className="text-sm font-bold tabular-nums"><Amt>{fmt(ahorrado)}</Amt></dd></div>
-        </dl>
-        <div className="mt-1.5 border-t border-white/15 pt-1.5">
-          <p className="text-[10px] text-white/60">En las cuentas de cada uno</p>
-          <ul className="mt-1 flex flex-wrap gap-1.5">
-            {people.map((p) => (
-              <li key={p.id} className="min-w-0">
-                <Link href={`/cuentas?ver=${p.id}&desde=inicio`} aria-label={`Ver las cuentas de ${p.name}`} className="flex min-w-0 items-baseline gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-xs transition hover:bg-white/20 active:scale-95">
-                  <span className="truncate text-white/75">{p.name}</span>
-                  <b className="tabular-nums"><Amt>{fmt(p.ars)}</Amt></b>
-                  {p.foreign.map(([c, v]) => <span key={c} className="text-xs text-white/60 tabular-nums">· <Amt c={c}>{money(v, c)}</Amt></span>)}
-                  <span aria-hidden="true" className="text-white/60">›</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="mt-1.5 flex items-end justify-between gap-3 border-t border-white/15 pt-1.5">
-          <div className="min-w-0 flex-1">
-          {hGoal || mGoals.length ? (
-            <div className="space-y-1.5">
-              {hGoal && (
-                <div>
-                  <p className="flex items-baseline justify-between gap-x-2 whitespace-nowrap text-[10px] text-white/70">
-                    <span className="min-w-0 truncate">Hogar: <b className="text-white tabular-nums"><Amt c={hGoal.currency}>{money(hGoal.spent, hGoal.currency)}</Amt></b> / <span className="tabular-nums"><Amt c={hGoal.currency}>{money(hGoal.amount, hGoal.currency)}</Amt></span></span>
-                    <span className={`shrink-0 ${hGoal.remaining < 0n ? "font-semibold text-[#FFB3B6]" : "text-white/80"}`}>{hGoal.remaining >= 0n ? "Queda " : "Te pasaste "}<b className="tabular-nums"><Amt c={hGoal.currency}>{money(hGoal.remaining >= 0n ? hGoal.remaining : -hGoal.remaining, hGoal.currency)}</Amt></b></span>
-                  </p>
-                  <div className="mt-1"><GoalBar pct={hGoal.pct} level={hGoal.level} tone="light" size="sm" label="Objetivo de gastos del hogar" /></div>
-                </div>
-              )}
-              {mGoals.length > 0 && (
-                <ul className="grid grid-cols-2 gap-x-3 gap-y-1">
-                  {mGoals.map((g) => (
-                    <li key={g.id} className="min-w-0">
-                      <p className="truncate text-[10px] text-white/70"><span className="text-white/90">{nameOf.get(g.memberId!)}</span>: <span className="tabular-nums"><Amt c={g.currency}>{money(g.spent, g.currency)}</Amt></span> de <span className="tabular-nums"><Amt c={g.currency}>{money(g.amount, g.currency)}</Amt></span></p>
-                      <div className="mt-0.5"><GoalBar pct={g.pct} level={g.level} tone="light" size="sm" label={`Objetivo de ${nameOf.get(g.memberId!)}`} /></div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ) : (
-            <Link href="/hogar/objetivo" className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/85 transition hover:bg-white/20 active:scale-95">
-              <Icon name="target" className="h-3.5 w-3.5" />Definir objetivo
-            </Link>
-          )}
-          </div>
-          {/* 5. Saldo en otras monedas: chiquito, abajo a la derecha, sin etiqueta */}
-          {foreignTotals.length > 0 && (
-            <p className="shrink-0 text-right text-[11px] leading-tight text-white/55 tabular-nums">
-              {foreignTotals.map(([c, v]) => <span key={c} className="block"><Amt c={c} mask={`${shortSymbol(c)} ${MASK}`}>{shortMoney(v, c)}</Amt></span>)}
-            </p>
-          )}
-        </div>
-      </HeroCard>,
-      <CardsSlide key="tarjetas" data={cards} />,
-      ]} />
+      </header>
 
-      {/* Ingresos / Gastos del mes (solo cuentas en ARS, sin transferencias). Tocar = carga rápida. */}
+      {/* 2. Mi plata | Tarjetas */}
+      <HeroSwiper labels={["Mi plata", "Tarjetas de crédito"]} slides={[plata, <CardsSlide key="tarjetas" data={cards} />]} />
+
+      {/* 3. Ingresos | Gastos del mes (solo ARS, sin transferencias). Tocar = carga rápida. */}
       <div className="shrink-0">
         <QuickAdd compact action={quickAdd} accounts={ownAccounts} categories={quick.categories} lastAccount={quick.lastAccount} top={quick.top}
           income={<>
-            <span className="flex items-center gap-1 text-[11px] font-semibold leading-tight text-pos"><Icon name="down" className="h-3 w-3" />Ingresos<Icon name="plus" className="ml-auto h-3.5 w-3.5 text-muted" /></span>
-            <span className="block text-[15px] font-extrabold leading-tight tracking-tight tabular-nums"><Amt>{fmt(inc)}</Amt></span>
+            <span className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider text-sub">Ingresos<Icon name="down" className="h-3.5 w-3.5 text-pos" strokeWidth={2.6} /></span>
+            <span className="mt-1 block truncate text-lg font-bold leading-tight tracking-tight tabular-nums"><Amt>{fmt(inc)}</Amt></span>
+            <ProgressBar pct={inc > 0n ? 100 : 0} color="bg-pos" className="mt-2" />
           </>}
           expense={<>
-            <span className="flex items-center gap-1 text-[11px] font-semibold leading-tight text-neg"><Icon name="up" className="h-3 w-3" />Gastos<Icon name="plus" className="ml-auto h-3.5 w-3.5 text-muted" /></span>
-            <span className="block text-[15px] font-extrabold leading-tight tracking-tight tabular-nums"><Amt>{fmt(exp)}</Amt></span>
+            <span className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider text-sub">Gastos<Icon name="up" className="h-3.5 w-3.5 text-neg" strokeWidth={2.6} /></span>
+            <span className="mt-1 block truncate text-lg font-bold leading-tight tracking-tight tabular-nums"><Amt>{fmt(exp)}</Amt></span>
+            <ProgressBar pct={pct} color="bg-neg" className="mt-2" label="Porcentaje de los ingresos gastado" />
           </>} />
-        <div className="mt-1.5 px-1">
-          <p className={`truncate text-[11px] leading-tight ${pct > 100 ? "font-semibold text-neg" : "text-muted"}`}>{spendText}</p>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={Math.min(pct, 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Porcentaje de los ingresos gastado">
-            <div className={`h-full rounded-full ${barColor}`} style={{ width: `${Math.min(100, pct)}%` }} />
-          </div>
-        </div>
+        <p className={`mt-1 truncate px-1 text-[10px] font-medium leading-tight ${pct > 100 ? "text-neg" : "text-sub"}`}>{spendText}</p>
       </div>
 
-      {/* Gastos fijos: barra 1 = mes en curso (checklist para pagar), barra 2 = mes que sigue (total + desglose).
-          Los meses salen de la fecha de hoy: al cambiar de mes se corren solos. */}
-      <FixedChecklist monthLabel={checklist.monthLabel} items={checklist.items} accounts={ownAccounts} defaultAccountId={defaultFixedAccount} action={payFixedAction} />
-      <FixedForecast d={forecast} />
+      {/* 4. Qué tengo que pagar */}
+      <PayCard monthLabel={checklist.monthLabel} items={checklist.items} forecast={forecast} accounts={ownAccounts} defaultAccountId={defaultFixedAccount} action={payFixedAction}
+        subs={quickSubs} defaultSubAccount={defaultPayAccount} paySub={payAction} />
 
-      {/* Pago rápido sin salir de Inicio: suscripciones y gastos fijos, lado a lado. */}
-      <div className="grid shrink-0 grid-cols-2 gap-2">
-        <QuickPaySheet title="Pagar suscripciones" label="Suscripciones" icon="repeat" items={quickSubs} accounts={ownAccounts} defaultAccountId={defaultPayAccount} action={payAction}
-          emptyText="No tenés suscripciones activas" createHref="/suscripciones" createLabel="Crear suscripción" />
-        <QuickPaySheet title="Pagar gastos fijos" label="Gastos fijos" icon="receipt" items={fixedItems} accounts={ownAccounts} defaultAccountId={defaultFixedAccount} action={payFixedAction}
-          emptyText="No hay gastos fijos activos" createHref="/gastos-fijos" createLabel="Crear gasto fijo" />
-      </div>
+      {/* 5. Accesos (solo botones) */}
+      <nav aria-label="Herramientas" className="grid shrink-0 grid-cols-2 gap-3">
+        <Link href="/hogar/proyeccion" className="flex items-center gap-2.5 rounded-[20px] border border-line/30 bg-surface px-3 py-2 shadow-card transition active:scale-95">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon name="trend" className="h-5 w-5" /></span>
+          <span className="min-w-0 leading-tight"><b className="block text-xs font-semibold">Proyección de gasto</b><span className="block truncate text-[10px] text-sub">¿Puedo comprarlo?</span></span>
+        </Link>
+        <Link href="/movimientos" className="flex items-center gap-2.5 rounded-[20px] border border-line/30 bg-surface px-3 py-2 shadow-card transition active:scale-95">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-warn/10 text-warn"><Icon name="calendar" className="h-5 w-5" /></span>
+          <span className="min-w-0 leading-tight"><b className="block truncate text-xs font-semibold">Calendario</b><span className="block truncate text-[10px] text-sub">Ver mes</span></span>
+        </Link>
+      </nav>
     </div>
   );
 }
+

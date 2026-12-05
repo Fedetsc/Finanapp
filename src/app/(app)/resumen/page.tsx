@@ -5,7 +5,9 @@ import { fmt, todayAR } from "@/lib/util";
 import { categoryVisual, monthLabel } from "@/lib/visuals";
 import { COLORS, type Slice } from "@/lib/chart-colors";
 import { currencyName, money } from "@/lib/currency";
-import { CategoryDonut, MiniBars, MiniDonut, MonthlyBars } from "@/components/Charts";
+import { BalanceArea, CategoryDonut, MiniBars, MiniDonut, MonthlyBars } from "@/components/Charts";
+import { accountBalances } from "@/lib/balances";
+import { SegmentedControl } from "@/components/ds";
 import ChartCard from "@/components/ChartCard";
 import AutoSubmitSelect from "@/components/AutoSubmitSelect";
 import { Empty, Icon, IconTile, PageHeader } from "@/components/ui";
@@ -18,8 +20,9 @@ const desc = (a: [string, bigint], b: [string, bigint]) => (b[1] > a[1] ? 1 : b[
 type Search = { mes?: string; tipo?: string; quien?: string; cat?: string; vista?: string };
 
 /**
- * Resumen compacto (cuentas en ARS, sin transferencias ni anulados): grilla 2x2 de mini-gráficos que entra sin
- * scrollear; cada uno abre su detalle grande. Pestañas: General (4 gráficos) y Miembros (uno por persona).
+ * Resumen compacto (diseño UX Pilot; cuentas en ARS, sin transferencias ni anulados): grilla 2x2 de mini-gráficos
+ * que entra sin scrollear; cada uno abre su detalle grande. Pestañas: General (Ing vs Gas, Por categoría,
+ * Por miembro, Evolución del saldo) y Miembros (uno por persona).
  * Filtros: mes, gastos/ingresos, miembro y categoría.
  */
 export default async function Resumen({ searchParams: sp }: { searchParams: Search }) {
@@ -51,6 +54,19 @@ export default async function Resumen({ searchParams: sp }: { searchParams: Sear
       select: { type: true, amount: true, account: { select: { currency: true } } },
     }),
   ]);
+  // Evolución del saldo: saldo de hoy (cuentas en ARS) menos los ingresos y gastos posteriores a cada fin de mes.
+  const [arsAccs, netRows, balances] = await Promise.all([
+    db.account.findMany({ where: { householdId: hid, currency: "ARS" }, select: { id: true } }),
+    db.transaction.findMany({ where: { householdId: hid, voidedAt: null, type: { in: ["INCOME", "EXPENSE"] }, account: { currency: "ARS" }, date: { gte: start(keys[0]) } }, select: { type: true, amount: true, date: true } }),
+    accountBalances(hid),
+  ]);
+  const nowBal = arsAccs.reduce((a, x) => a + (balances.get(x.id) ?? 0n), 0n);
+  const balanceAt = (k: string) => { const end = start(shift(k, 1)); return nowBal - netRows.filter((r) => r.date >= end).reduce((a, r) => a + (r.type === "INCOME" ? r.amount : -r.amount), 0n); };
+  const evo = keys.map((k) => ({ mes: k.slice(5) + "/" + k.slice(2, 4), cents: balanceAt(k) }));
+  const evoPoints = evo.map((e) => ({ mes: e.mes, Saldo: Number(e.cents) / 100 }));
+  const evoLast = evo[evo.length - 1].cents, evoFirst = evo[0].cents;
+  const evoDiff = evoLast - evoFirst;
+
   type Row = (typeof rows)[number];
   const inMonth = (k: string) => (r: Row) => r.date.toISOString().startsWith(k);
   const sum = (list: Row[], t: string) => list.filter((r) => r.type === t).reduce((a, r) => a + r.amount, 0n);
@@ -101,13 +117,13 @@ export default async function Resumen({ searchParams: sp }: { searchParams: Sear
   const top = cats[0];
   const topPct = top && total > 0n ? Number((top.cents * 100n) / total) : 0;
   const leader = people.length > 1 && total > 0n ? [...people].sort((x, y) => (shareOf(y) > shareOf(x) ? 1 : -1))[0] : null;
-  const card = "h-36"; // alto fijo de cada mini-card: 2 filas entran sin scrollear
+  const card = "h-40"; // alto fijo de cada mini-card: 2 filas entran sin scrollear
 
   // Detalles grandes (los mismos gráficos de antes, en el menú de cada mini-card).
   const detailCategories = cats.length === 0 ? <Empty icon="pie">No hay {word} en {monthLabel(mes)}{filtered ? " con esos filtros" : ""}.</Empty> : (
     <>
       <CategoryDonut pie={cats} height="h-56" centerLabel={income ? "Total ingresado" : "Total gastado"} empty="" />
-      {diff !== null && <p className={`mt-3 rounded-full px-4 py-2 text-center text-sm font-medium ${better ? "bg-mint-soft text-pos" : "bg-[#FDECEE] text-neg dark:bg-neg/15"}`}>{income ? "Ingresaron" : "Gastaron"} {Math.abs(diff)}% {diff <= 0 ? "menos" : "más"} que en {monthLabel(prev, false).toLowerCase()}</p>}
+      {diff !== null && <p className={`mt-3 rounded-full px-4 py-2 text-center text-sm font-medium ${better ? "bg-pos/10 text-pos" : "bg-neg/10 text-neg"}`}>{income ? "Ingresaron" : "Gastaron"} {Math.abs(diff)}% {diff <= 0 ? "menos" : "más"} que en {monthLabel(prev, false).toLowerCase()}</p>}
       <ul className="mt-3 divide-y divide-line">
         {cats.map((c) => {
           const pct = total > 0n ? Number((c.cents * 100n) / total) : 0;
@@ -145,39 +161,29 @@ export default async function Resumen({ searchParams: sp }: { searchParams: Sear
 
   return (
     <div className="space-y-2.5">
-      <PageHeader title="Resumen" right={
-        <div className="pill gap-1 px-1.5">
-          <Link href={q({ mes: prev })} aria-label="Mes anterior" className="rounded-full p-1.5 hover:bg-bg"><Icon name="chevronLeft" className="h-4 w-4" /></Link>
-          <span className="min-w-[7rem] text-center text-sm">{monthLabel(mes)}</span>
-          {mes < current ? <Link href={q({ mes: shift(mes, 1) })} aria-label="Mes siguiente" className="rounded-full p-1.5 hover:bg-bg"><Icon name="chevronRight" className="h-4 w-4" /></Link> : <span className="w-7" />}
+      <PageHeader title="Resumen mensual" subtitle={m.household.name} right={
+        <div className="flex items-center gap-1 rounded-xl border border-line/50 bg-surface px-1 py-0.5">
+          <Link href={q({ mes: prev })} aria-label="Mes anterior" className="rounded-lg p-1 text-muted hover:text-white active:scale-95"><Icon name="chevronLeft" className="h-4 w-4" /></Link>
+          <span className="min-w-[6.5rem] text-center text-xs font-semibold">{monthLabel(mes)}</span>
+          {mes < current ? <Link href={q({ mes: shift(mes, 1) })} aria-label="Mes siguiente" className="rounded-lg p-1 text-muted hover:text-white active:scale-95"><Icon name="chevronRight" className="h-4 w-4" /></Link> : <span className="w-6" />}
         </div>
       } />
 
-      {/* Una fila: gastos/ingresos + pestañas + acceso a Proyección. */}
-      <div className="flex items-center gap-2">
-        <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-surface p-1 shadow-soft">
-          {[["Gastos", false], ["Ingresos", true]].map(([l, inc]) => (
-            <Link key={String(l)} href={q({ tipo: inc ? "ingresos" : "gastos" })} aria-current={income === inc ? "page" : undefined}
-              className={`rounded-xl py-1.5 text-center text-xs font-semibold transition ${income === inc ? "bg-primary text-white" : "text-muted hover:text-text"}`}>{l}</Link>
-          ))}
-        </div>
-        <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-surface p-1 shadow-soft">
-          {[["General", false], ["Miembros", true]].map(([l, mem]) => (
-            <Link key={String(l)} href={tabHref(mem as boolean)} aria-current={members_ === mem ? "page" : undefined}
-              className={`rounded-xl py-1.5 text-center text-xs font-semibold transition ${members_ === mem ? "bg-primary text-white" : "text-muted hover:text-text"}`}>{l}</Link>
-          ))}
-        </div>
+      {/* Una fila: gastos/ingresos + pestañas General/Miembros. */}
+      <div className="grid grid-cols-2 gap-2">
+        <SegmentedControl label="Tipo" value={income ? "ingresos" : "gastos"} items={[{ value: "gastos", label: "Gastos", href: q({ tipo: "gastos" }) }, { value: "ingresos", label: "Ingresos", href: q({ tipo: "ingresos" }) }]} />
+        <SegmentedControl label="Vista" value={members_ ? "miembros" : "general"} items={[{ value: "general", label: "General", href: tabHref(false) }, { value: "miembros", label: "Miembros", href: tabHref(true) }]} />
       </div>
 
       <form method="get" action="/resumen" className="grid grid-cols-2 gap-2" aria-label="Filtros del resumen">
         {mes !== current && <input type="hidden" name="mes" value={mes} />}
         {income && <input type="hidden" name="tipo" value="ingresos" />}
         {members_ && <input type="hidden" name="vista" value="miembros" />}
-        <AutoSubmitSelect name="quien" defaultValue={quien ?? ""} aria-label="Miembro" className="input !py-1.5 text-sm">
+        <AutoSubmitSelect name="quien" defaultValue={quien ?? ""} aria-label="Miembro" className="input !rounded-lg !py-1 text-xs">
           <option value="">Todos los miembros</option>
           {[...members.filter((x) => x.id === m.id), ...members.filter((x) => x.id !== m.id)].map((p) => <option key={p.id} value={p.id}>{p.id === m.id ? `${p.name} (yo)` : p.name}</option>)}
         </AutoSubmitSelect>
-        <AutoSubmitSelect name="cat" defaultValue={cat ?? ""} aria-label="Categoría" className="input !py-1.5 text-sm">
+        <AutoSubmitSelect name="cat" defaultValue={cat ?? ""} aria-label="Categoría" className="input !rounded-lg !py-1 text-xs">
           <option value="">Todas las categorías</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </AutoSubmitSelect>
@@ -189,6 +195,11 @@ export default async function Resumen({ searchParams: sp }: { searchParams: Sear
           <div className={card}>
             <ChartCard title={`${monthLabel(mes, false).slice(0, 3)} · Ing vs Gas`} value={<Amt>{fmt(total)}</Amt>} sub={`${verb} · 6 meses`} detailTitle="Ingresos y gastos · 6 meses" mini={<MiniBars bars={bars} />}>
               <MonthlyBars bars={bars} />
+              <dl className="mt-4 space-y-2 border-t border-line/30 pt-3 text-sm">
+                <div className="flex justify-between"><dt className="text-muted">{income ? "Ingresos" : "Gastos"} {monthLabel(prev)}</dt><dd className="font-bold tabular-nums"><Amt>{fmt(prevTotal)}</Amt></dd></div>
+                <div className="flex justify-between"><dt className="text-muted">{income ? "Ingresos" : "Gastos"} {monthLabel(mes)}</dt><dd className="font-bold tabular-nums"><Amt>{fmt(total)}</Amt></dd></div>
+              </dl>
+              {diff !== null && <p className={`mt-3 rounded-full px-4 py-2 text-center text-sm font-medium ${better ? "bg-pos/10 text-pos" : "bg-neg/10 text-neg"}`}>{income ? "Ingresaron" : "Gastaron"} {Math.abs(diff)}% {diff <= 0 ? "menos" : "más"} que en {monthLabel(prev, false).toLowerCase()}</p>}
             </ChartCard>
           </div>
           <div className={card}>
@@ -210,18 +221,12 @@ export default async function Resumen({ searchParams: sp }: { searchParams: Sear
             </ChartCard>
           </div>
           <div className={card}>
-            <ChartCard title={`vs ${monthLabel(prev, false).toLowerCase()}`} value={diff === null ? "—" : `${diff > 0 ? "+" : ""}${diff}%`} sub={diff === null ? "Sin datos del mes anterior" : better ? "Mejor que el mes anterior" : "Peor que el mes anterior"} detailTitle="Comparación con el mes anterior"
-              mini={
-                <span className="flex h-full flex-col justify-end gap-1.5 text-[10px] text-muted">
-                  <span className="block"><span className="flex justify-between"><span>{monthLabel(prev, false).slice(0, 3)}</span><Amt>{fmt(prevTotal)}</Amt></span><span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-bg"><span className="block h-full rounded-full bg-muted/50" style={{ width: `${bar(prevTotal)}%` }} /></span></span>
-                  <span className="block"><span className="flex justify-between"><span>{monthLabel(mes, false).slice(0, 3)}</span><Amt>{fmt(total)}</Amt></span><span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-bg"><span className={`block h-full rounded-full ${better ? "bg-pos" : "bg-neg"}`} style={{ width: `${bar(total)}%` }} /></span></span>
-                </span>
-              }>
-              <dl className="space-y-2 text-sm">
-                <div className="flex justify-between"><dt className="text-muted">{monthLabel(prev)}</dt><dd className="font-bold tabular-nums"><Amt>{fmt(prevTotal)}</Amt></dd></div>
-                <div className="flex justify-between"><dt className="text-muted">{monthLabel(mes)}</dt><dd className="font-bold tabular-nums"><Amt>{fmt(total)}</Amt></dd></div>
-              </dl>
-              {diff !== null && <p className={`mt-3 rounded-full px-4 py-2 text-center text-sm font-medium ${better ? "bg-mint-soft text-pos" : "bg-[#FDECEE] text-neg dark:bg-neg/15"}`}>{income ? "Ingresaron" : "Gastaron"} {Math.abs(diff)}% {diff <= 0 ? "menos" : "más"} que en {monthLabel(prev, false).toLowerCase()}</p>}
+            <ChartCard title="Evolución del saldo" value={<Amt>{fmt(evoLast)}</Amt>} sub={<span className={evoDiff >= 0n ? "text-pos" : "text-neg"}>{evoDiff >= 0n ? "+" : "-"}<Amt>{fmt(evoDiff >= 0n ? evoDiff : -evoDiff)}</Amt> en 6 meses</span>} detailTitle="Evolución del saldo · 6 meses" mini={<BalanceArea points={evoPoints} mini />}>
+              <BalanceArea points={evoPoints} />
+              <ul className="mt-3 divide-y divide-line/30 text-sm">
+                {[...evo].reverse().map((e) => <li key={e.mes} className="flex justify-between py-2"><span className="text-muted">Fin de {e.mes}</span><b className="tabular-nums"><Amt>{fmt(e.cents)}</Amt></b></li>)}
+              </ul>
+              <p className="mt-3 text-xs text-sub">Saldo de las cuentas en pesos (sin ahorro apartado). Se calcula con el saldo de hoy menos los ingresos y gastos posteriores a cada fin de mes.</p>
             </ChartCard>
           </div>
         </div>

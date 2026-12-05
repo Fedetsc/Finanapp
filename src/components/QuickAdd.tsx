@@ -24,7 +24,7 @@ type Props = {
 
 const TEXT = {
   EXPENSE: { title: "Añadir gasto", button: "Agregar gasto", done: "Gasto agregado", color: "text-neg", btn: "bg-neg hover:bg-neg/90 focus-visible:outline-neg", ring: "border-neg bg-neg/10" },
-  INCOME: { title: "Añadir ingreso", button: "Agregar ingreso", done: "Ingreso agregado", color: "text-pos", btn: "bg-pos hover:bg-pos/90 focus-visible:outline-pos", ring: "border-pos bg-mint-soft" },
+  INCOME: { title: "Añadir ingreso", button: "Agregar ingreso", done: "Ingreso agregado", color: "text-pos", btn: "bg-pos hover:bg-pos/90 focus-visible:outline-pos", ring: "border-pos bg-pos/10" },
 } as const;
 const valid = (v: string) => { try { return toCents(v) > 0n; } catch { return false; } };
 
@@ -83,11 +83,11 @@ export default function QuickAdd({ income, expense, accounts, lastAccount, top, 
 
   const acc = accounts.find((a) => a.id === accountId);
   const shown = all ? categories : top[kind];
-  const card = `card w-full text-left ${compact ? "!rounded-2xl !p-2" : ""} transition duration-150 hover:ring-2 hover:ring-line active:scale-[.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`;
+  const card = `card w-full text-left ${compact ? "border border-line/30 !px-4 !py-3.5" : ""} transition duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`;
 
   return (
     <>
-      <div className={compact ? "grid grid-cols-2 gap-2" : "mt-4 grid grid-cols-2 gap-4"}>
+      <div className={compact ? "grid grid-cols-2 gap-3" : "mt-4 grid grid-cols-2 gap-4"}>
         <button type="button" onClick={() => open("INCOME")} className={card} aria-haspopup="dialog" aria-label="Añadir ingreso">{income}</button>
         <button type="button" onClick={() => open("EXPENSE")} className={card} aria-haspopup="dialog" aria-label="Añadir gasto">{expense}</button>
       </div>
@@ -95,11 +95,11 @@ export default function QuickAdd({ income, expense, accounts, lastAccount, top, 
       <dialog ref={ref} aria-label={t.title} className="sheet bg-transparent text-text backdrop:bg-black/50"
         onCancel={(e) => { e.preventDefault(); close(); }}
         onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-        <div ref={panelRef} className="rounded-t-[28px] bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-fab">
+        <div ref={panelRef} className="rounded-t-[24px] border-t border-line/30 bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-fab">
           <div onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} className="touch-none pb-2 pt-3">
             <span aria-hidden="true" className="mx-auto block h-1.5 w-10 rounded-full bg-line" />
             <div className="mt-3 flex items-center justify-between">
-              <h2 className={`text-lg font-extrabold ${t.color}`}>{t.title}</h2>
+              <h2 className={`text-xl font-bold ${t.color}`}>{t.title}</h2>
               <button type="button" onClick={close} aria-label="Cerrar" className="rounded-full p-1.5 text-muted hover:bg-bg"><Icon name="x" className="h-5 w-5" /></button>
             </div>
           </div>

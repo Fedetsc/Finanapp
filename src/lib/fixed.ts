@@ -65,7 +65,7 @@ export async function payFixed(m: { id: string; userId: string; householdId: str
   return { fe, next };
 }
 
-export type ForecastRow = { key: string; label: string; amount: bigint; href: string; icon: string };
+export type ForecastRow = { key: string; label: string; amount: bigint; href: string; icon: string; raised?: boolean };
 
 /** Primer día del mes que viene y del siguiente (fechas de calendario en UTC). */
 export function nextMonthRange() {
@@ -100,7 +100,9 @@ export async function nextMonthFixed(householdId: string) {
     const total = dates.reduce((sum, d) => sum + amountAt(d, f.amount, pending, f.roundTo), 0n);
     const cat = f.category as FixedCategory;
     // Cada gasto fijo con su propio link al detalle (alquiler, luz, expensas...).
-    add({ key: f.id, label: f.name, href: `/gastos-fijos/${f.id}`, icon: CATEGORY_ICON[cat] }, total);
+    // raised: ese mes ya rige un aumento programado (para mostrar "con aumento incluido").
+    const raised = dates.some((d) => amountAt(d, f.amount, pending, f.roundTo) > f.amount);
+    add({ key: f.id, label: f.name, href: `/gastos-fijos/${f.id}`, icon: CATEGORY_ICON[cat], raised }, total);
   }
   const list = [...rows.values()].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
   const total = list.reduce((s, r) => s + r.amount, 0n);

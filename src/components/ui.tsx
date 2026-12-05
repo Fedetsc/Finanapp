@@ -61,24 +61,25 @@ export function Icon({ name, className = "h-5 w-5", strokeWidth = 2 }: { name: s
   );
 }
 
-/* Fondos pastel de los íconos, como en el ejemplo. Hex fijos: son colores de marca, no de tema. */
+/* Íconos con fondo tintado: color al 10% (tokens UX Pilot). */
 export const TONES: Record<Tone, string> = {
-  orange: "bg-[#FFF1E5] text-[#F97316] dark:bg-[#F97316]/15 dark:text-[#FDBA74]",
-  green: "bg-[#E6F5EE] text-[#2E8B62] dark:bg-[#2E8B62]/20 dark:text-[#6EE7B7]",
-  blue: "bg-[#EAF3FB] text-[#1E88E5] dark:bg-[#1E88E5]/15 dark:text-[#93C5FD]",
-  violet: "bg-[#F1EEFC] text-[#7C5CE0] dark:bg-[#7C5CE0]/20 dark:text-[#C4B5FD]",
-  pink: "bg-[#FDECEE] text-[#E5484D] dark:bg-[#E5484D]/15 dark:text-[#FCA5A5]",
+  orange: "bg-warn/10 text-warn",
+  green: "bg-pos/10 text-pos",
+  blue: "bg-primary/10 text-primary",
+  violet: "bg-tag/50 text-muted",
+  pink: "bg-neg/10 text-neg",
   navy: "bg-primary text-white",
-  gray: "bg-bg text-muted",
+  gray: "bg-tag/50 text-muted",
 };
 
 export function IconTile({ icon, tone = "gray", size = "md" }: { icon: string; tone?: Tone; size?: "sm" | "md" | "lg" }) {
-  const s = size === "lg" ? "h-14 w-14 rounded-2xl" : size === "sm" ? "h-9 w-9 rounded-xl" : "h-11 w-11 rounded-[14px]";
+  // 32px radio 8 · 40px radio 12 · 56px círculo.
+  const s = size === "lg" ? "h-14 w-14 rounded-full" : size === "sm" ? "h-8 w-8 rounded-lg" : "h-10 w-10 rounded-xl";
   return <span className={`flex shrink-0 items-center justify-center ${s} ${TONES[tone]}`}><Icon name={icon} className={size === "sm" ? "h-4 w-4" : "h-5 w-5"} /></span>;
 }
 
 /* ---------- Avatar con inicial ---------- */
-const AV = ["bg-[#E6F5EE] text-[#2E8B62] dark:bg-[#2E8B62]/25 dark:text-[#6EE7B7]", "bg-[#EAF3FB] text-[#1E6FB8] dark:bg-[#1E88E5]/20 dark:text-[#93C5FD]", "bg-[#F1EEFC] text-[#6A4FD0] dark:bg-[#7C5CE0]/25 dark:text-[#C4B5FD]", "bg-[#FFF1E5] text-[#C2570C] dark:bg-[#F97316]/20 dark:text-[#FDBA74]", "bg-[#FDECEE] text-[#C23A3F] dark:bg-[#E5484D]/20 dark:text-[#FCA5A5]"];
+const AV = ["bg-pos/20 text-pos", "bg-primary/20 text-primary", "bg-tag text-muted", "bg-warn/20 text-warn", "bg-neg/20 text-neg"];
 const hash = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 export function Avatar({ name, size = "md", ring = false }: { name: string; size?: "sm" | "md" | "lg"; ring?: boolean }) {
@@ -99,11 +100,10 @@ export function Card({ className = "", children, as: As = "div" }: { className?:
   return <As className={`card ${className}`}>{children}</As>;
 }
 
-/** Card principal azul petróleo con el círculo decorativo. */
+/** Tarjeta principal (UX Pilot): #1E293B, radio 20, padding 20, shadow-lg. */
 export function HeroCard({ className = "", bodyClassName = "", children }: { className?: string; bodyClassName?: string; children: React.ReactNode }) {
   return (
-    <div className={`relative overflow-hidden rounded-[24px] bg-primary p-6 text-white shadow-soft dark:ring-1 dark:ring-white/10 ${className}`}>
-      <span aria-hidden="true" className="pointer-events-none absolute -right-14 -top-14 h-48 w-48 rounded-full bg-primary-2/80" />
+    <div className={`relative overflow-hidden rounded-[20px] border border-line/30 bg-surface p-5 text-white shadow-lg ${className}`}>
       <div className={`relative ${bodyClassName}`}>{children}</div>
     </div>
   );
@@ -111,15 +111,17 @@ export function HeroCard({ className = "", bodyClassName = "", children }: { cla
 
 export function PageHeader({ title, subtitle, back, right }: { title: React.ReactNode; subtitle?: React.ReactNode; back?: { href: string; label: string }; right?: React.ReactNode }) {
   return (
-    <header className="mb-5 flex items-end justify-between gap-3">
-      <div className="min-w-0">
+    <header className="mb-4 flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
         {back && (
-          <Link href={back.href} className="mb-1 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-text">
-            <Icon name="chevronLeft" className="h-4 w-4" />{back.label}
+          <Link href={back.href} aria-label={back.label} title={back.label} className="-ml-1 shrink-0 rounded-lg p-1 text-muted transition hover:text-text active:scale-95">
+            <Icon name="chevronLeft" className="h-6 w-6" />
           </Link>
         )}
-        {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
-        <h1 className="truncate text-[28px] font-extrabold leading-tight tracking-tight">{title}</h1>
+        <div className="min-w-0">
+          {subtitle && <p className="truncate text-[10px] font-medium uppercase tracking-wider text-sub">{subtitle}</p>}
+          <h1 className="truncate text-lg font-bold leading-tight">{title}</h1>
+        </div>
       </div>
       {right && <div className="shrink-0">{right}</div>}
     </header>
@@ -127,7 +129,7 @@ export function PageHeader({ title, subtitle, back, right }: { title: React.Reac
 }
 
 export function SectionHeader({ title, action }: { title: string; action?: React.ReactNode }) {
-  return <div className="mb-3 mt-7 flex items-center justify-between gap-3"><h2 className="section-title">{title}</h2>{action}</div>;
+  return <div className="mb-3 mt-4 flex items-center justify-between gap-3"><h2 className="section-title">{title}</h2>{action}</div>;
 }
 
 export function Button({ variant = "primary", className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) {
@@ -140,7 +142,7 @@ export function Input({ label, className = "", ...props }: React.InputHTMLAttrib
 }
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "ok" | "warn"; children: React.ReactNode }) {
-  const cls = tone === "ok" ? "bg-mint-soft text-pos" : tone === "warn" ? "bg-[#FFF4E0] text-[#9A5B00] dark:bg-warn/15 dark:text-[#FCD34D]" : "bg-surface text-text shadow-soft";
+  const cls = tone === "ok" ? "bg-pos/10 text-pos" : tone === "warn" ? "bg-warn/10 text-warn" : "bg-surface text-text shadow-card";
   return <p role="status" className={`mb-4 rounded-2xl px-4 py-3 text-sm ${cls}`}>{children}</p>;
 }
 

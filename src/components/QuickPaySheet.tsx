@@ -12,9 +12,10 @@ export type QuickResult = { ok: true; name: string; amount: string; next: string
 type Props = {
   title: string; label: string; icon: string; items: QuickItem[]; accounts: { id: string; name: string; currency: string }[]; defaultAccountId: string;
   action: (fd: FormData) => Promise<QuickResult>; emptyText: string; createHref: string; createLabel: string;
+  variant?: "card" | "badge"; // badge: una pastilla de una línea ("Suscripciones: Al día")
 };
 
-export default function QuickPaySheet({ title, label, icon, items: subs, accounts, defaultAccountId, action, emptyText, createHref, createLabel }: Props) {
+export default function QuickPaySheet({ title, label, icon, items: subs, accounts, defaultAccountId, action, emptyText, createHref, createLabel, variant = "card" }: Props) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const [accountId, setAccountId] = useState(defaultAccountId);
@@ -50,6 +51,12 @@ export default function QuickPaySheet({ title, label, icon, items: subs, account
 
   return (
     <>
+      {variant === "badge" ? (
+        <button type="button" onClick={() => { setError(null); ref.current?.showModal(); }} aria-haspopup="dialog"
+          className="inline-flex min-w-0 items-center gap-1 rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted transition active:scale-95">
+          {label}: <span className={due ? "text-warn" : "text-pos"}>{subs.length === 0 ? "ninguna" : due ? `${due} por pagar` : "Al día"}</span>
+        </button>
+      ) : (
       <button type="button" onClick={() => { setError(null); ref.current?.showModal(); }} aria-haspopup="dialog"
         className="card flex w-full min-w-0 items-center gap-2 !px-2.5 !py-1.5 text-left transition active:scale-[.98]">
         <IconTile icon={icon} tone={due ? "blue" : "green"} size="sm" />
@@ -60,14 +67,15 @@ export default function QuickPaySheet({ title, label, icon, items: subs, account
             : <span className="block truncate text-[11px] font-semibold text-pos">Al día</span>}
         </span>
       </button>
+      )}
 
       <dialog ref={ref} aria-label={title} className="sheet bg-transparent text-text backdrop:bg-black/50"
         onCancel={(e) => { e.preventDefault(); close(); }}
         onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-        <div className="relative flex h-[80dvh] flex-col rounded-t-[28px] bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-fab">
+        <div className="relative flex h-[80dvh] flex-col rounded-t-[24px] border-t border-line/30 bg-surface px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 shadow-fab">
           <span aria-hidden="true" className="mx-auto block h-1.5 w-10 shrink-0 rounded-full bg-line" />
           <div className="mt-3 flex shrink-0 items-center justify-between">
-            <h2 className="text-lg font-extrabold">{title}</h2>
+            <h2 className="text-xl font-bold">{title}</h2>
             <button type="button" onClick={close} aria-label="Cerrar" className="rounded-full p-1.5 text-muted hover:bg-bg"><Icon name="x" className="h-5 w-5" /></button>
           </div>
 
@@ -85,7 +93,7 @@ export default function QuickPaySheet({ title, label, icon, items: subs, account
                   {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </select>
               </label>
-              {due === 0 && <p className="mt-3 shrink-0 rounded-2xl bg-mint-soft px-3 py-2 text-center text-sm font-semibold text-pos">Ya pagaste todas 🎉</p>}
+              {due === 0 && <p className="mt-3 shrink-0 rounded-2xl bg-pos/10 px-3 py-2 text-center text-sm font-semibold text-pos">Ya pagaste todas 🎉</p>}
 
               <ul className="mt-3 min-h-0 flex-1 divide-y divide-line overflow-y-auto overscroll-contain">
                 {subs.map((s) => {
@@ -104,7 +112,7 @@ export default function QuickPaySheet({ title, label, icon, items: subs, account
                         {other && !done && !flash && <span className="block text-[11px] text-muted">Elegí una cuenta en {s.currency.replace(/_/g, " ")}</span>}
                       </span>
                       {flash || done ? (
-                        <span className="shrink-0 rounded-full bg-mint-soft px-3 py-1.5 text-sm font-bold text-pos">Pagado ✓</span>
+                        <span className="shrink-0 rounded-full bg-pos/10 px-3 py-1.5 text-sm font-bold text-pos">Pagado ✓</span>
                       ) : (
                         <button type="button" onClick={() => pay(s.id)} disabled={!!paying || !!other || !acc}
                           className="btn shrink-0 !bg-pos !px-4 !py-2 text-sm hover:!bg-pos/90 disabled:opacity-50">

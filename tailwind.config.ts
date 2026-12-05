@@ -7,12 +7,16 @@ export default {
     extend: {
       colors: {
         bg: c("bg"), surface: c("surface"), text: c("text"), muted: c("muted"), primary: c("primary"), "primary-2": c("primary-2"),
-        secondary: c("secondary"), pos: c("pos"), mint: c("mint"), "mint-soft": c("mint-soft"), neg: c("neg"), warn: c("warn"), line: c("line"),
+        secondary: c("secondary"), outer: c("outer"), tag: c("tag"), sub: c("sub"), dot: c("dot"), pos: c("pos"), mint: c("mint"), "mint-soft": c("mint-soft"), neg: c("neg"), warn: c("warn"), line: c("line"),
       },
+      borderRadius: { card: "20px" },
       fontFamily: { sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"] },
       boxShadow: {
-        soft: "0 1px 2px rgba(16,24,40,.04), 0 6px 20px rgba(16,24,40,.05)",
-        fab: "0 10px 24px rgba(45,74,99,.35)",
+        // Tokens UX Pilot (DESIGN_SYSTEM.md).
+        card: "0 4px 20px rgba(0,0,0,0.25)",
+        soft: "0 4px 20px rgba(0,0,0,0.25)",
+        fab: "0 10px 15px -3px rgba(0,123,255,.4), 0 4px 6px -4px rgba(0,123,255,.4)",
+        btn: "0 10px 15px -3px rgba(0,123,255,.2), 0 4px 6px -4px rgba(0,123,255,.2)",
       },
     },
   },

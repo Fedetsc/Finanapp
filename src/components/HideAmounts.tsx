@@ -29,10 +29,10 @@ export function useAmountsHidden() {
 /** Botón ojito. `tone="light"` para usarlo sobre la tarjeta azul. */
 export default function HideAmountsToggle({ tone = "default", className = "" }: { tone?: "default" | "light"; className?: string }) {
   const hidden = useAmountsHidden();
-  const colors = tone === "light" ? "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white" : "bg-surface text-muted shadow-soft hover:text-text";
+  const colors = tone === "light" ? "bg-white/10 text-white/80 hover:bg-white/20 hover:text-white" : "text-muted hover:text-white active:scale-95";
   return (
     <button type="button" onClick={() => apply(!hidden)} aria-pressed={hidden} aria-label={hidden ? "Mostrar montos" : "Ocultar montos"} title={hidden ? "Mostrar montos" : "Ocultar montos"}
-      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-mint ${colors} ${className}`}>
+      className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${colors} ${className}`}>
       <Icon name={hidden ? "eyeOff" : "eye"} className="h-[18px] w-[18px]" />
     </button>
   );

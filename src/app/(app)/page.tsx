@@ -15,9 +15,8 @@ import { monthGoals } from "@/lib/goals";
 import GoalAlerts, { type GoalAlert } from "@/components/GoalAlerts";
 
 /**
- * Inicio: entra entera en la pantalla del celular, sin scroll (100dvh): tarjeta principal compacta,
- * Ingresos/Gastos del mes (tocar = carga rápida) con la barra de % gastado, "Pagar suscripciones"
- * y gastos fijos. Los movimientos están en /movimientos y los gráficos en /resumen.
+ * Inicio (diseño UX Pilot): entra entero en la pantalla del celular, sin scroll. Ver HomeView.tsx.
+ * Los movimientos están en /movimientos (calendario) y los gráficos en /resumen.
  */
 export default async function Home() {
   const m = await requireMember();
@@ -81,7 +80,8 @@ export default async function Home() {
   // Primero yo, después los demás.
   const people = [...members.filter((x) => x.id === m.id), ...members.filter((x) => x.id !== m.id)].map((p) => {
     const mm = byMember.get(p.id) ?? new Map<string, bigint>();
-    return { ...p, ars: mm.get("ARS") ?? 0n, foreign: [...mm].filter(([c, v]) => c !== "ARS" && v !== 0n).sort(([a], [b]) => a.localeCompare(b)) };
+    // Las otras monedas (US$ MEP...) se muestran una sola vez, en el total de la tarjeta.
+    return { id: p.id, name: p.name, ars: mm.get("ARS") ?? 0n };
   });
 
   // Ingresos/gastos solo leen Transaction INCOME/EXPENSE: transferencias y ahorro quedan afuera.
@@ -108,9 +108,10 @@ export default async function Home() {
 
   // Objetivos: la barra de cada miembro se ve para todos; los avisos son del hogar (para todos) y de mi meta (solo para mí).
   const hGoal = goals.find((g) => g.memberId === null);
-  const nameOf = new Map(members.map((x) => [x.id, x.name]));
-  const mGoals = people.map((p) => goals.find((g) => g.memberId === p.id)).filter((g): g is NonNullable<typeof g> => !!g);
-  const myGoal = mGoals.find((g) => g.memberId === m.id);
+  const myGoal = goals.find((g) => g.memberId === m.id);
+  // En Inicio, una sola línea de objetivo: el del hogar o, si no hay, el mío (el detalle está en /hogar/objetivo).
+  const goal = hGoal ?? myGoal;
+  const goalWho = hGoal ? "Objetivo hogar" : "Mi objetivo";
   const alerts: GoalAlert[] = [...(hGoal ? [hGoal] : []), ...(myGoal ? [myGoal] : [])].flatMap((g) => {
     if (g.level === "ok") return [];
     const who = g.memberId ? "tu objetivo" : "el objetivo del hogar";
@@ -126,7 +127,7 @@ export default async function Home() {
 
   // Gastos fijos, tarjetas de crédito y total fijo del mes que viene.
   const [fixedList, lastFixedPay, cardRows, fc, avgInc, cur] = await Promise.all([
-    db.fixedExpense.findMany({ where: { householdId: hid, isActive: true }, orderBy: [{ nextDueDate: "asc" }, { name: "asc" }], select: { id: true, name: true, amount: true, currency: true, nextDueDate: true, category: true, kwhPeriod: true, splitBills: true, accountId: true } }),
+    db.fixedExpense.findFirst({ where: { householdId: hid, isActive: true }, orderBy: [{ nextDueDate: "asc" }, { name: "asc" }], select: { accountId: true } }),
     db.transaction.findFirst({ where: { householdId: hid, memberId: m.id, fixedExpenseId: { not: null } }, orderBy: { createdAt: "desc" }, select: { accountId: true } }),
     db.creditCard.findMany({
       where: { householdId: hid, isActive: true }, orderBy: { name: "asc" },
@@ -136,11 +137,7 @@ export default async function Home() {
     avgIncome3m(hid),
     thisMonthFixed(hid),
   ]);
-  const fixedItems = fixedList.map((f) => ({
-    id: f.id, name: f.name, amount: money(f.amount, f.currency), currency: f.currency, next: fdate(f.nextDueDate), due: f.nextDueDate <= weekEnd, href: `/gastos-fijos/${f.id}`,
-    detail: f.category === "ELECTRICITY" && f.kwhPeriod ? (f.splitBills ? `${Math.round(f.kwhPeriod / 2)} kWh este mes (${f.kwhPeriod} kWh bimestre)` : `${f.kwhPeriod} kWh bimestre`) : undefined,
-  }));
-  const defaultFixedAccount = ownAccounts.find((a) => a.id === lastFixedPay?.accountId)?.id ?? ownAccounts.find((a) => a.id === fixedList[0]?.accountId)?.id ?? ownAccounts[0]?.id ?? "";
+  const defaultFixedAccount = ownAccounts.find((a) => a.id === lastFixedPay?.accountId)?.id ?? ownAccounts.find((a) => a.id === fixedList?.accountId)?.id ?? ownAccounts[0]?.id ?? "";
 
   // Tarjeta 2: por miembro, lo que vence este mes, vencimiento, cierre, cuotas y límite disponible.
   const t0 = today();
@@ -171,13 +168,11 @@ export default async function Home() {
     nextDue: nextDue === null ? null : fdate(new Date(nextDue)).slice(0, 5),
   };
 
-  // "$575k", "$1,2M": montos cortos para la barra de una línea.
-  const short = (c: bigint) => { const p = Number(c / 100n); return p >= 1e6 ? `${(p / 1e6).toFixed(1).replace(".", ",").replace(",0", "")}M` : p >= 1e3 ? `${Math.round(p / 1e3)}k` : `${p}`; };
   // Gastos fijos del mes en curso (checklist) y del mes que sigue + aviso (vs. ingreso promedio de 3 meses, disponible y objetivo del hogar).
   const ml = fc.start.toLocaleDateString("es-AR", { month: "short", year: "numeric", timeZone: "UTC" }).replace(".", "").replace(" de ", " ");
   const forecast = {
     monthLabel: ml.charAt(0).toUpperCase() + ml.slice(1), total: fmt(fc.total), level: forecastLevel(fc.total, avgInc, disponible, hGoal?.amount ?? null),
-    rows: fc.rows.map((r) => ({ key: r.key, label: r.label, amount: fmt(r.amount), short: short(r.amount), pct: fc.total > 0n ? Number((r.amount * 100n) / fc.total) : 0, href: r.href, icon: r.icon })),
+    rows: fc.rows.map((r) => ({ key: r.key, label: r.label, amount: fmt(r.amount), pct: fc.total > 0n ? Number((r.amount * 100n) / fc.total) : 0, href: r.href, icon: r.icon, raised: r.raised })),
     income: avgInc > 0n ? fmt(avgInc) : null, remaining: avgInc > 0n ? fmt(avgInc >= fc.total ? avgInc - fc.total : fc.total - avgInc) : null, remainingNeg: fc.total > avgInc,
   };
 
@@ -187,5 +182,6 @@ export default async function Home() {
     items: cur.items.map((i) => ({ key: i.key, id: i.id, name: i.name, amount: fmt(i.amount), cents: i.amount.toString(), paid: i.paid, due: i.due ? fdate(i.due).slice(0, 5) : null })),
   };
 
-  return <HomeView v={{ checklist, fixedItems, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, shortSymbol, shortMoney }} />;
+  const me = members.find((x) => x.id === m.id)?.name || m.name || m.email;
+  return <HomeView v={{ me, checklist, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, goal, goalWho, quickSubs, ownAccounts, defaultPayAccount, shortSymbol, shortMoney }} />;
 }

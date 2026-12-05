@@ -24,11 +24,11 @@ export default function HeroSwiper({ slides, labels }: { slides: React.ReactNode
       <div className="absolute bottom-1.5 left-1/2 flex -translate-x-1/2 gap-1.5">
         {slides.map((_, k) => (
           <button key={k} type="button" onClick={() => go(k)} aria-label={`Ver ${labels[k]}`} aria-current={i === k ? "true" : undefined}
-            className={`h-1.5 rounded-full transition-all ${i === k ? "w-4 bg-white" : "w-1.5 bg-white/40"}`} />
+            className={`h-1.5 rounded-full transition-all ${i === k ? "w-4 bg-primary" : "w-1.5 bg-dot"}`} />
         ))}
       </div>
-      <button type="button" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Anterior" className="absolute -left-3 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-text shadow-soft disabled:opacity-0 md:flex"><Icon name="chevronLeft" className="h-4 w-4" /></button>
-      <button type="button" onClick={() => go(i + 1)} disabled={i === slides.length - 1} aria-label="Siguiente" className="absolute -right-3 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-text shadow-soft disabled:opacity-0 md:flex"><Icon name="chevronRight" className="h-4 w-4" /></button>
+      <button type="button" onClick={() => go(i - 1)} disabled={i === 0} aria-label="Anterior" className="absolute -left-3 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-text shadow-card disabled:opacity-0 md:flex"><Icon name="chevronLeft" className="h-4 w-4" /></button>
+      <button type="button" onClick={() => go(i + 1)} disabled={i === slides.length - 1} aria-label="Siguiente" className="absolute -right-3 top-1/2 hidden h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-text shadow-card disabled:opacity-0 md:flex"><Icon name="chevronRight" className="h-4 w-4" /></button>
     </div>
   );
 }

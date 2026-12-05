@@ -2,70 +2,54 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Sistema de diseño claro (tomado del ejemplo de UX Pilot). Canales RGB para usar con /opacidad en Tailwind. */
-:root {
-  color-scheme: light;
-  --bg: 245 246 248;        /* #F5F6F8 fondo general */
-  --surface: 255 255 255;   /* #FFFFFF cards */
-  --text: 30 43 58;         /* #1E2B3A texto principal */
-  --muted: 138 148 163;     /* #8A94A3 texto secundario */
-  --primary: 45 74 99;      /* #2D4A63 azul petróleo */
-  --primary-2: 62 101 112;  /* #3E6570 círculo decorativo de la card principal */
-  --secondary: 106 147 179; /* #6A93B3 azul acero */
-  --pos: 46 139 98;         /* #2E8B62 ingresos */
-  --mint: 143 217 182;      /* #8FD9B6 acento menta */
-  --mint-soft: 230 245 238; /* #E6F5EE fondo menta */
-  --neg: 229 72 77;         /* #E5484D gastos */
-  --warn: 217 140 31;       /* #D98C1F avisos */
-  --line: 236 238 242;      /* #ECEEF2 separadores */
-  --chart-1: 45 74 99;      /* primer color de los gráficos (azul petróleo) */
-  --chart-6: 201 206 216;   /* gris de los gráficos */
-}
-
-/* Tema oscuro (clase "dark" en <html>, ver src/components/Theme.tsx). La card principal y los botones
-   siguen en azul petróleo (--primary no cambia); cambian fondo, cards, textos y separadores. */
-.dark {
+/* Sistema de diseño UX Pilot (uxpilot-reference/DESIGN_SYSTEM.md): un solo tema oscuro.
+   Canales RGB para usar con /opacidad en Tailwind. No agregar colores fuera de esta lista. */
+:root, .dark {
   color-scheme: dark;
-  --bg: 15 23 42;           /* #0F172A */
-  --surface: 30 41 59;      /* #1E293B */
-  --text: 241 245 249;      /* #F1F5F9 */
-  --muted: 148 163 184;     /* #94A3B8 */
-  --primary-2: 58 95 120;
-  --pos: 52 211 153;        /* #34D399 */
-  --mint-soft: 20 60 50;    /* menta oscuro */
-  --neg: 248 113 113;       /* #F87171 */
-  --warn: 251 191 36;
-  --line: 51 65 85;         /* #334155 */
-  --chart-1: 127 166 198;   /* azul más claro para que se vea sobre fondo oscuro */
-  --chart-6: 100 116 139;
+  --outer: 2 6 23;          /* #020617 fondo exterior */
+  --bg: 15 23 42;           /* #0F172A fondo app */
+  --surface: 30 41 59;      /* #1E293B tarjetas / nav */
+  --tag: 51 65 85;          /* #334155 tags neutros */
+  --text: 255 255 255;      /* #FFFFFF texto primario */
+  --sub: 100 116 139;       /* #64748B texto secundario */
+  --muted: 148 163 184;     /* #94A3B8 texto terciario */
+  --dot: 71 85 105;         /* #475569 dot inactivo / check vacío */
+  --primary: 0 123 255;     /* #007BFF primario */
+  --primary-2: 51 65 85;    /* #334155 */
+  --secondary: 100 116 139; /* #64748B */
+  --pos: 40 167 69;         /* #28A745 verde */
+  --mint: 40 167 69;        /* (alias de verde) */
+  --mint-soft: 31 54 60;    /* verde al 10% sobre #1E293B */
+  --neg: 229 57 53;         /* #E53935 rojo */
+  --warn: 255 193 7;        /* #FFC107 amarillo */
+  --line: 51 65 85;         /* #334155 bordes (usar al 30-50%) */
+  --chart-1: 0 123 255;
+  --chart-6: 71 85 105;
 }
-/* Textos y bordes en azul petróleo: en oscuro se aclaran para que se lean (los fondos bg-primary no cambian). */
-.dark .text-primary:not(.bg-mint), .dark .hover\:text-primary:hover { color: rgb(147 187 222); }
-.dark .border-primary { border-color: rgb(147 187 222); }
-.dark .shadow-soft { --tw-shadow: 0 1px 2px rgba(0,0,0,.3); box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow); }
+html { background: rgb(var(--outer)); }
 
 body { @apply bg-bg text-text antialiased; }
 
 @layer components {
-  .card { @apply rounded-[20px] bg-surface p-5 shadow-soft; }
+  .card { @apply rounded-[20px] bg-surface p-5 shadow-card; }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-soft transition
-      hover:bg-primary/90 active:scale-[.97] active:brightness-95 duration-150 disabled:cursor-not-allowed disabled:opacity-60
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white shadow-btn transition
+      hover:bg-primary/90 active:scale-95 active:brightness-95 duration-150 disabled:cursor-not-allowed disabled:opacity-60
       focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-2xl bg-surface px-5 py-3 text-sm font-semibold text-primary shadow-soft transition duration-150 hover:bg-bg active:scale-[.97]
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line/50 bg-surface px-4 py-2 text-sm font-semibold text-text transition duration-150 hover:bg-tag/50 active:scale-95
       focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary;
   }
   .input {
-    @apply w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-text dark:bg-bg placeholder:text-muted transition
+    @apply w-full rounded-xl border border-line/50 bg-bg px-4 py-3 text-sm text-text placeholder:text-sub transition
       focus:border-primary/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/10;
   }
-  .chip { @apply inline-flex items-center gap-1 rounded-full bg-bg px-2.5 py-0.5 text-[11px] font-medium text-muted; }
-  .pill { @apply inline-flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-medium text-text shadow-soft transition duration-150 hover:bg-surface/70 active:scale-[.97]; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted; }
+  .pill { @apply inline-flex items-center gap-2 rounded-xl border border-line/50 bg-surface px-4 py-2 text-sm font-semibold text-text transition duration-150 hover:bg-tag/50 active:scale-95; }
   .pill-on { @apply bg-primary text-white hover:bg-primary; }
-  .label { @apply mb-1.5 block text-xs font-medium text-muted; }
-  .section-title { @apply text-lg font-bold tracking-tight; }
+  .label { @apply mb-1 block text-[10px] font-semibold uppercase tracking-wider text-sub; }
+  .section-title { @apply text-sm font-bold; }
 }
 
 /* Ojito: con <html data-hide-amounts> los montos guardados se reemplazan por ••••••. Los inputs no se tocan. */

@@ -28,7 +28,7 @@ export default function GoalAlerts({ alerts }: { alerts: GoalAlert[] }) {
     <div className="mb-4 space-y-2">
       {shown.map((a) => (
         <div key={a.key} role="alert"
-          className={`flex items-start gap-3 rounded-2xl px-4 py-3 text-sm [animation:rise_220ms_ease-out_both] ${a.level === "over" ? "bg-[#FDECEE] text-neg dark:bg-neg/15" : "bg-[#FFF4E0] text-[#9A5B00] dark:bg-warn/15 dark:text-[#FCD34D]"}`}>
+          className={`flex items-start gap-3 rounded-2xl px-4 py-3 text-sm [animation:rise_220ms_ease-out_both] ${a.level === "over" ? "bg-neg/10 text-neg dark:bg-neg/15" : "bg-warn/10 text-warn dark:bg-warn/15 dark:text-warn"}`}>
           <Icon name={a.level === "over" ? "target" : "bolt"} className="mt-0.5 h-4 w-4 shrink-0" />
           <p className="min-w-0 flex-1"><b className="block">{a.title}</b>{a.text}</p>
           <button type="button" onClick={() => close(a.key)} aria-label="Cerrar aviso" className="-mr-1 shrink-0 rounded-full p-1 opacity-70 hover:opacity-100"><Icon name="x" className="h-4 w-4" /></button>
