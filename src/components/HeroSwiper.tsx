@@ -1,6 +1,7 @@
 "use client";
 // Tarjeta principal de Inicio deslizable: swipe con el dedo, flechas en escritorio y puntitos para saber en cuál estás.
-// Las tarjetas 2 en adelante ocupan exactamente el alto de la primera (no salta el layout al deslizar).
+// Las tarjetas 2 en adelante ocupan exactamente el alto de la primera (no salta el layout al deslizar) y no
+// scrollean por dentro: el gesto horizontal (touch-pan-x) siempre tiene prioridad.
 import { useRef, useState } from "react";
 import { Icon } from "./ui";
 
@@ -12,10 +13,10 @@ export default function HeroSwiper({ slides, labels }: { slides: React.ReactNode
   return (
     <div className="relative shrink-0" role="region" aria-roledescription="carrusel" aria-label="Resumen">
       <div ref={ref} onScroll={(e) => { const el = e.currentTarget; setI(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}
-        className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        className="flex touch-pan-x snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {slides.map((s, k) => (
           <div key={k} role="group" aria-roledescription="tarjeta" aria-label={`${labels[k]} (${k + 1} de ${slides.length})`} className="relative w-full shrink-0 snap-center">
-            {k === 0 ? s : <div className="absolute inset-0">{s}</div>}
+            {k === 0 ? s : <div className="absolute inset-0 overflow-hidden">{s}</div>}
           </div>
         ))}
       </div>

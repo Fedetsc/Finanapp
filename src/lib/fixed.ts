@@ -4,7 +4,7 @@ import { db } from "./db";
 import { systemCategory, today } from "./billing";
 import { addDays, addMonths, nextCycle } from "./dates";
 import { todayAR } from "./util";
-import { CATEGORY_LABEL, amountAt, applyRaise, nextDue, occurrencesIn, percentScaled, type FixedCategory, type RaiseLike } from "./fixed-math";
+import { CATEGORY_ICON, CATEGORY_LABEL, amountAt, applyRaise, nextDue, occurrencesIn, percentScaled, type FixedCategory, type RaiseLike } from "./fixed-math";
 
 type RaiseRow = { effectiveDate: Date; kind: "PERCENT" | "AMOUNT"; percent: Prisma.Decimal | null; amount: bigint | null };
 export const toRaise = (r: RaiseRow): RaiseLike => ({ effectiveDate: r.effectiveDate, kind: r.kind, percent: percentScaled(r.percent), amount: r.amount ?? 0n });
@@ -82,7 +82,7 @@ export async function nextMonthFixed(householdId: string) {
   const { start, end } = nextMonthRange();
   const [inst, subs, fixed] = await Promise.all([
     db.installment.aggregate({ where: { status: { not: "PAID" }, dueDate: { gte: start, lt: end }, purchase: { householdId, status: "ACTIVE" } }, _sum: { amount: true } }),
-    db.subscription.findMany({ where: { householdId, isActive: true, currency: "ARS" }, select: { amount: true, cycle: true, nextPaymentDate: true } }),
+    db.subscription.findMany({ where: { householdId, isActive: true, currency: "ARS" }, select: { id: true, name: true, amount: true, cycle: true, nextPaymentDate: true } }),
     db.fixedExpense.findMany({ where: { householdId, isActive: true, currency: "ARS" }, include: { raises: { where: { appliedAt: null } } } }),
   ]);
   const rows = new Map<string, ForecastRow>();
@@ -91,16 +91,16 @@ export async function nextMonthFixed(householdId: string) {
   add({ key: "cards", label: "Tarjetas (cuotas)", href: "/tarjetas", icon: "card" }, inst._sum.amount ?? 0n);
   for (const s of subs) {
     const n = occurrencesIn(s.nextPaymentDate, start, end, (d) => nextCycle(d, s.cycle, s.nextPaymentDate.getUTCDate())).length;
-    add({ key: "subs", label: "Suscripciones", href: "/suscripciones", icon: "repeat" }, s.amount * BigInt(n));
+    // Cada suscripción con su propio link (al tocarla se va a esa, no a la lista general).
+    add({ key: s.id, label: s.name, href: `/suscripciones/${s.id}`, icon: "repeat" }, s.amount * BigInt(n));
   }
   for (const f of fixed) {
     const pending = f.raises.map(toRaise);
     const dates = occurrencesIn(f.nextDueDate, start, end, (d) => nextDue(d, f.frequency, f.nextDueDate.getUTCDate()));
     const total = dates.reduce((sum, d) => sum + amountAt(d, f.amount, pending, f.roundTo), 0n);
     const cat = f.category as FixedCategory;
-    // Alquiler y luz van por separado con link a su detalle; el resto se agrupa por tipo.
-    const one = cat === "RENT" || cat === "ELECTRICITY";
-    add({ key: one ? f.id : cat, label: one ? f.name : CATEGORY_LABEL[cat], href: one ? `/gastos-fijos/${f.id}` : "/gastos-fijos", icon: cat === "RENT" ? "home" : cat === "ELECTRICITY" ? "bolt" : "receipt" }, total);
+    // Cada gasto fijo con su propio link al detalle (alquiler, luz, expensas...).
+    add({ key: f.id, label: f.name, href: `/gastos-fijos/${f.id}`, icon: CATEGORY_ICON[cat] }, total);
   }
   const list = [...rows.values()].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : 0));
   const total = list.reduce((s, r) => s + r.amount, 0n);
@@ -124,3 +124,33 @@ export function forecastLevel(total: bigint, avgIncome: bigint, disponible: bigi
 
 export const dueSoon = () => addDays(today(), 7);
 export { addMonths };
+
+export type MonthItem = { key: string; id: string; name: string; amount: bigint; paid: boolean; due: Date | null };
+
+/**
+ * Gastos fijos del mes en curso (pesos), como checklist: lo pagado este mes (tildado) y lo que vence
+ * hasta fin de mes y todavía no se pagó (sin tildar; incluye lo atrasado).
+ */
+export async function thisMonthFixed(householdId: string) {
+  const [y, mo] = todayAR().split("-").map(Number);
+  const start = new Date(Date.UTC(y, mo - 1, 1)), end = new Date(Date.UTC(y, mo, 1));
+  const [fixed, paid] = await Promise.all([
+    db.fixedExpense.findMany({ where: { householdId, isActive: true, currency: "ARS" }, orderBy: [{ nextDueDate: "asc" }, { name: "asc" }], include: { raises: { where: { appliedAt: null } } } }),
+    db.transaction.groupBy({ by: ["fixedExpenseId"], where: { householdId, voidedAt: null, fixedExpenseId: { not: null }, date: { gte: start, lt: end } }, _sum: { amount: true } }),
+  ]);
+  const paidOf = new Map(paid.map((p) => [p.fixedExpenseId!, p._sum.amount ?? 0n]));
+  const items: MonthItem[] = [];
+  for (const f of fixed) {
+    const p = paidOf.get(f.id) ?? 0n;
+    if (p > 0n) items.push({ key: `${f.id}:pagado`, id: f.id, name: f.name, amount: p, paid: true, due: null });
+    if (f.nextDueDate < end) {
+      const dates = occurrencesIn(f.nextDueDate, new Date(0), end, (d) => nextDue(d, f.frequency, f.nextDueDate.getUTCDate()));
+      const pending = f.raises.map(toRaise);
+      const amount = dates.reduce((s, d) => s + amountAt(d, f.amount, pending, f.roundTo), 0n);
+      if (amount > 0n) items.push({ key: `${f.id}:pendiente`, id: f.id, name: f.name, amount, paid: false, due: f.nextDueDate });
+    }
+  }
+  const total = items.reduce((s, i) => s + i.amount, 0n);
+  const paidTotal = items.filter((i) => i.paid).reduce((s, i) => s + i.amount, 0n);
+  return { start, items, total, paidTotal };
+}

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon, IconTile } from "./ui";
 import Amt from "./Amt";
 
-export type QuickItem = { id: string; name: string; amount: string; currency: string; next: string; due: boolean; detail?: string };
+export type QuickItem = { id: string; name: string; amount: string; currency: string; next: string; due: boolean; detail?: string; href?: string };
 export type QuickResult = { ok: true; name: string; amount: string; next: string } | { ok: false; error: string };
 type Props = {
   title: string; label: string; icon: string; items: QuickItem[]; accounts: { id: string; name: string; currency: string }[]; defaultAccountId: string;
@@ -95,7 +95,9 @@ export default function QuickPaySheet({ title, label, icon, items: subs, account
                     <li key={s.id} className="flex items-center gap-3 py-3">
                       <IconTile icon={icon} tone={s.due && !done ? "blue" : "gray"} size="sm" />
                       <span className="min-w-0 flex-1">
-                        <span className={`block truncate font-semibold ${done ? "text-muted line-through" : ""}`}>{s.name}</span>
+                        {s.href
+                          ? <Link href={s.href} className={`block truncate font-semibold underline-offset-2 hover:underline ${done ? "text-muted line-through" : ""}`}>{s.name} <span className="text-muted">›</span></Link>
+                          : <span className={`block truncate font-semibold ${done ? "text-muted line-through" : ""}`}>{s.name}</span>}
                         <span className="block text-xs text-muted"><b className="tabular-nums text-text"><Amt c={s.currency}>{s.amount}</Amt></b> · Próximo: {s.next}</span>
                         {s.detail && <span className="block truncate text-[11px] text-muted">{s.detail}</span>}
                         {error?.id === s.id && <span role="alert" className="block text-xs font-medium text-neg">{error.text}</span>}

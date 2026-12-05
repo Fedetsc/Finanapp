@@ -1,5 +1,6 @@
 "use client";
-// Inicio: una línea con el total de gastos fijos del mes que viene + aviso sutil. Al tocarla, desglose por categoría.
+// Inicio, barra 2: total de gastos fijos del mes que sigue + los 2 principales + aviso sutil.
+// "Ver todo" abre el desglose (cada fila lleva al detalle de ese gasto).
 import Link from "next/link";
 import { useRef } from "react";
 import { Icon, IconTile } from "./ui";
@@ -7,7 +8,7 @@ import Amt from "./Amt";
 
 export type ForecastData = {
   monthLabel: string; total: string; level: "ok" | "warn" | "over";
-  rows: { key: string; label: string; amount: string; pct: number; href: string; icon: string }[];
+  rows: { key: string; label: string; amount: string; short: string; pct: number; href: string; icon: string }[];
   income: string | null; remaining: string | null; remainingNeg: boolean;
 };
 const COLORS = ["bg-[#1E88E5]", "bg-[#F97316]", "bg-[#2E8B62]", "bg-[#8B5CF6]", "bg-[#E11D48]", "bg-[#0EA5E9]", "bg-[#CA8A04]", "bg-[#64748B]"];
@@ -26,9 +27,12 @@ export default function FixedForecast({ d }: { d: ForecastData }) {
       <button type="button" onClick={() => ref.current?.showModal()} aria-haspopup="dialog" title={lv.text}
         className="flex w-full shrink-0 items-center gap-2 rounded-2xl bg-surface px-3 py-1.5 text-left text-xs shadow-soft transition active:scale-[.98]">
         <Icon name="receipt" className="h-3.5 w-3.5 shrink-0 text-muted" />
-        <span className="min-w-0 flex-1 truncate text-muted">Gastos fijos {d.monthLabel}: <b className="tabular-nums text-text"><Amt>{d.total}</Amt></b></span>
+        <span className="min-w-0 flex-1 truncate text-muted">
+          <span className="font-semibold text-text">Fijos {d.monthLabel}:</span> <b className="tabular-nums text-text"><Amt>{d.total}</Amt></b>
+          {d.rows.slice(0, 2).map((r) => <span key={r.key}> · {r.label} <Amt>{r.short}</Amt></span>)}
+        </span>
         <span className={`flex shrink-0 items-center ${lv.cls}`} role="img" aria-label={lv.text}><Icon name={lv.icon} className="h-3.5 w-3.5" strokeWidth={2.6} /></span>
-        <Icon name="chevronDown" className="h-3.5 w-3.5 shrink-0 text-muted" />
+        <span className="shrink-0 font-semibold text-primary">Ver todo ›</span>
       </button>
 
       <dialog ref={ref} aria-label={`Gastos fijos ${d.monthLabel}`} className="sheet bg-transparent text-text backdrop:bg-black/50"

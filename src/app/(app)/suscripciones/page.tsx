@@ -12,6 +12,7 @@ import { today } from "@/lib/billing";
 import { changeSubscriptionAmount, chargeSubscription } from "@/lib/subscription-actions";
 import SubscriptionActions from "@/components/SubscriptionActions";
 import Err from "@/components/Err";
+import HighlightItem from "@/components/HighlightItem";
 import SubmitButton from "@/components/SubmitButton";
 import { Notice, PageHeader } from "@/components/ui";
 import Amt, { MASK } from "@/components/Amt";
@@ -88,7 +89,7 @@ async function remove(fd: FormData) {
   revalidatePath("/", "layout");
 }
 
-export default async function Suscripciones({ searchParams }: { searchParams: { e?: string; ok?: string; ver?: string; editar?: string; cobrada?: string; monto?: string } }) {
+export default async function Suscripciones({ searchParams }: { searchParams: { e?: string; ok?: string; ver?: string; editar?: string; cobrada?: string; monto?: string; id?: string } }) {
   const m = await requireMember();
   const where = { householdId: m.householdId };
   const all = searchParams.ver === "todas";
@@ -111,6 +112,7 @@ export default async function Suscripciones({ searchParams }: { searchParams: { 
     <div className="space-y-4">
       <PageHeader back={{ href: "/hogar", label: "Hogar" }} title="Suscripciones" subtitle="Nada se cobra solo: cobralas con «Cobrar ahora» cuando llegue el débito." />
       <Err e={searchParams.e} />
+      <HighlightItem id={searchParams.id} prefix="sub-" />
       {searchParams.cobrada && <Notice tone="ok">Cobro registrado: ya está en Movimientos y bajó el saldo de la cuenta.</Notice>}
       {searchParams.monto && <Notice tone="ok">Monto actualizado para el próximo cobro.</Notice>}
 
@@ -152,7 +154,7 @@ export default async function Suscripciones({ searchParams }: { searchParams: { 
           {subs.map((s) => {
             const own = s.memberId === m.id;
             return (
-              <li key={s.id} className={`card space-y-2 ${s.isActive ? "" : "opacity-70"}`}>
+              <li key={s.id} id={`sub-${s.id}`} className={`card scroll-mt-24 space-y-2 transition ${s.isActive ? "" : "opacity-70"}`}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{s.name}</p>

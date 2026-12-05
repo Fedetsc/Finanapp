@@ -10,13 +10,14 @@ import { CATEGORY_ICON, CATEGORY_LABEL, FREQ_LABEL, timeline, type FixedCategory
 import { saveFixed, toggleFixed } from "@/lib/fixed-actions";
 import FixedExpenseForm, { type FixedInitial } from "@/components/FixedExpenseForm";
 import Err from "@/components/Err";
+import HighlightItem from "@/components/HighlightItem";
 import Amt from "@/components/Amt";
 import { Icon, IconTile, Notice, PageHeader } from "@/components/ui";
 
 const PATH = "/gastos-fijos";
 
 /** Gastos fijos del hogar (alquiler, luz, expensas...). Se pagan desde Inicio («Gastos fijos») o desde el detalle. */
-export default async function GastosFijos({ searchParams }: { searchParams: { e?: string; ok?: string; editar?: string; nuevo?: string; ver?: string } }) {
+export default async function GastosFijos({ searchParams }: { searchParams: { e?: string; ok?: string; editar?: string; nuevo?: string; ver?: string; id?: string } }) {
   const m = await requireMember();
   await applyDueRaises(m.householdId);
   const all = searchParams.ver === "todos";
@@ -41,6 +42,7 @@ export default async function GastosFijos({ searchParams }: { searchParams: { e?
       <PageHeader back={{ href: "/hogar", label: "Hogar" }} title="Gastos fijos" subtitle="Alquiler, luz, expensas, internet... Nada se paga solo: pagalos desde Inicio cuando vencen."
         right={!showForm ? <Link href={`${PATH}?nuevo=1`} className="btn !px-3.5 !py-2 text-sm"><Icon name="plus" className="h-4 w-4" />Nuevo</Link> : undefined} />
       <Err e={searchParams.e} />
+      <HighlightItem id={searchParams.id} prefix="fe-" />
       {searchParams.ok === "eliminado" && <Notice tone="ok">Gasto fijo eliminado. Los pagos hechos siguen en Movimientos.</Notice>}
 
       {showForm && <FixedExpenseForm key={editing?.id ?? "nuevo"} initial={initial} accounts={accounts} action={saveFixed} cancelHref={list.length ? PATH : undefined} />}
@@ -61,7 +63,7 @@ export default async function GastosFijos({ searchParams }: { searchParams: { e?
             const cat = f.category as FixedCategory;
             const next = timeline(f.amount, f.raises.map(toRaise), f.roundTo)[0];
             return (
-              <li key={f.id} className={`card space-y-2 ${f.isActive ? "" : "opacity-70"}`}>
+              <li key={f.id} id={`fe-${f.id}`} className={`card scroll-mt-24 space-y-2 transition ${f.isActive ? "" : "opacity-70"}`}>
                 <Link href={`${PATH}/${f.id}`} className="flex items-start gap-3">
                   <IconTile icon={CATEGORY_ICON[cat]} tone={cat === "RENT" ? "blue" : cat === "ELECTRICITY" ? "orange" : "gray"} />
                   <span className="min-w-0 flex-1">

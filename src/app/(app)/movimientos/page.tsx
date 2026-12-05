@@ -11,6 +11,7 @@ import MovementRow from "@/components/MovementRow";
 import SubmitButton from "@/components/SubmitButton";
 import { Empty, Icon, Notice, PageHeader } from "@/components/ui";
 import Err from "@/components/Err";
+import CalendarView from "./calendar";
 
 async function voidTx(fd: FormData) {
   "use server";
@@ -39,9 +40,12 @@ const PAGE = 30; // movimientos por tanda ("Ver más" suma otra tanda)
 const MAX = 600;
 const isoDate = (v?: string) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
-type Search = { e?: string; ok?: string; q?: string; quien?: string; cuenta?: string; cat?: string; tipo?: string; desde?: string; hasta?: string; n?: string; nuevo?: string };
+type Search = { e?: string; ok?: string; q?: string; quien?: string; cuenta?: string; cat?: string; tipo?: string; desde?: string; hasta?: string; n?: string; nuevo?: string; vista?: string; mes?: string; dia?: string };
 
-/** Lista de movimientos del hogar con búsqueda y filtros. El formulario para cargar uno vive en /movimientos/nuevo. */
+/**
+ * Movimientos: por defecto el Calendario (saldo proyectado por día); con ?vista=lista, la lista con búsqueda y filtros.
+ * El formulario para cargar uno vive en /movimientos/nuevo.
+ */
 export default async function Movimientos({ searchParams: sp }: { searchParams: Search }) {
   const m = await requireMember();
   await accrueYields(m.householdId); // rendimientos pendientes (por si el cron no corrió)
@@ -51,6 +55,10 @@ export default async function Movimientos({ searchParams: sp }: { searchParams: 
     db.category.findMany({ where, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.member.findMany({ where, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  if (sp.vista !== "lista" && !sp.nuevo && !sp.ok && !sp.e) {
+    const people = [...members.filter((x) => x.id === m.id), ...members.filter((x) => x.id !== m.id)];
+    return <CalendarView m={m} sp={sp} members={people} categories={categories} />;
+  }
 
   // Filtros: solo se aceptan valores de este hogar.
   const q = (sp.q ?? "").trim().slice(0, 80);
@@ -85,16 +93,22 @@ export default async function Movimientos({ searchParams: sp }: { searchParams: 
   const todayIso = todayAR();
   const active = [q, quien, cuenta, cat, tipo, desde, hasta].filter(Boolean).length;
   const kept = Object.entries({ q, quien, cuenta, cat, tipo, desde, hasta }).filter((e): e is [string, string] => !!e[1]);
-  const moreHref = `/movimientos?${new URLSearchParams([...kept, ["n", String(n + PAGE)]])}`;
+  const moreHref = `/movimientos?${new URLSearchParams([["vista", "lista"], ...kept, ["n", String(n + PAGE)]])}`;
   const people = [...members.filter((x) => x.id === m.id), ...members.filter((x) => x.id !== m.id)];
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Movimientos" subtitle={m.household.name} right={<Link href="/movimientos/nuevo" className="pill"><Icon name="plus" className="h-4 w-4" />Nuevo</Link>} />
+      <PageHeader title="Movimientos" subtitle={m.household.name} right={
+        <nav aria-label="Vista" className="flex shrink-0 rounded-full bg-surface p-1 text-xs font-semibold shadow-soft">
+          <Link href="/movimientos" className="rounded-full px-3 py-1.5 text-muted hover:text-text">Calendario</Link>
+          <span aria-current="page" className="rounded-full bg-primary px-3 py-1.5 text-white">Lista</span>
+        </nav>
+      } />
       <Err e={sp.e} />
       {sp.ok && <Notice tone="ok">Movimiento guardado.</Notice>}
 
       <form method="get" action="/movimientos" role="search" className="card space-y-3">
+        <input type="hidden" name="vista" value="lista" />
         <label className="relative block">
           <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input name="q" type="search" defaultValue={q} maxLength={80} placeholder="Buscar por descripción" aria-label="Buscar por descripción" className="input pl-10" />
@@ -127,7 +141,7 @@ export default async function Movimientos({ searchParams: sp }: { searchParams: 
         </details>
         <div className="flex gap-2">
           <button className="btn flex-1">Buscar</button>
-          {active > 0 && <Link href="/movimientos" className="pill shrink-0 justify-center px-4">Limpiar</Link>}
+          {active > 0 && <Link href="/movimientos?vista=lista" className="pill shrink-0 justify-center px-4">Limpiar</Link>}
         </div>
       </form>
 

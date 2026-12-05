@@ -5,20 +5,22 @@ import { fmt, todayAR } from "@/lib/util";
 import { categoryVisual, monthLabel } from "@/lib/visuals";
 import { COLORS, type Slice } from "@/lib/chart-colors";
 import { currencyName, money } from "@/lib/currency";
-import { CategoryDonut, MonthlyBars } from "@/components/Charts";
+import { CategoryDonut, MiniBars, MiniDonut, MonthlyBars } from "@/components/Charts";
+import ChartCard from "@/components/ChartCard";
 import AutoSubmitSelect from "@/components/AutoSubmitSelect";
-import { Avatar, Empty, Icon, IconTile, PageHeader, SectionHeader } from "@/components/ui";
+import { Empty, Icon, IconTile, PageHeader } from "@/components/ui";
 import Amt from "@/components/Amt";
 
 const shift = (ym: string, n: number) => { const d = new Date(ym + "-01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
 const start = (ym: string) => new Date(ym + "-01T00:00:00Z");
 const desc = (a: [string, bigint], b: [string, bigint]) => (b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0);
 
-type Search = { mes?: string; tipo?: string; quien?: string; cat?: string };
+type Search = { mes?: string; tipo?: string; quien?: string; cat?: string; vista?: string };
 
 /**
- * Resumen con todos los gráficos (cuentas en ARS, sin transferencias ni anulados):
- * por categoría, ingresos vs. gastos de 6 meses y por miembro. Filtros: mes, gastos/ingresos, miembro y categoría.
+ * Resumen compacto (cuentas en ARS, sin transferencias ni anulados): grilla 2x2 de mini-gráficos que entra sin
+ * scrollear; cada uno abre su detalle grande. Pestañas: General (4 gráficos) y Miembros (uno por persona).
+ * Filtros: mes, gastos/ingresos, miembro y categoría.
  */
 export default async function Resumen({ searchParams: sp }: { searchParams: Search }) {
   const m = await requireMember();
@@ -86,125 +88,162 @@ export default async function Resumen({ searchParams: sp }: { searchParams: Sear
   const foreign = new Map<string, { inc: bigint; exp: bigint }>();
   foreignTx.forEach((x) => { const e = foreign.get(x.account.currency) ?? { inc: 0n, exp: 0n }; if (x.type === "INCOME") e.inc += x.amount; else e.exp += x.amount; foreign.set(x.account.currency, e); });
 
-  const base = { ...(mes !== current ? { mes } : {}), ...(income ? { tipo: "ingresos" } : {}), ...(quien ? { quien } : {}), ...(cat ? { cat } : {}) };
+  const members_ = sp.vista === "miembros";
+  const base = { ...(mes !== current ? { mes } : {}), ...(income ? { tipo: "ingresos" } : {}), ...(quien ? { quien } : {}), ...(cat ? { cat } : {}), ...(members_ ? { vista: "miembros" } : {}) };
   const q = (p: Record<string, string>) => "/resumen?" + new URLSearchParams({ ...base, ...p }).toString();
   const word = income ? "ingresos" : "gastos";
   const filtered = !!(quien || cat);
 
+  const verb = income ? "ingresado" : "gastado";
+  const { vista: _v, ...noTab } = base as Record<string, string>;
+  void _v;
+  const tabHref = (mem: boolean) => "/resumen?" + new URLSearchParams({ ...noTab, ...(mem ? { vista: "miembros" } : {}) }).toString();
+  const top = cats[0];
+  const topPct = top && total > 0n ? Number((top.cents * 100n) / total) : 0;
+  const leader = people.length > 1 && total > 0n ? [...people].sort((x, y) => (shareOf(y) > shareOf(x) ? 1 : -1))[0] : null;
+  const card = "h-36"; // alto fijo de cada mini-card: 2 filas entran sin scrollear
+
+  // Detalles grandes (los mismos gráficos de antes, en el menú de cada mini-card).
+  const detailCategories = cats.length === 0 ? <Empty icon="pie">No hay {word} en {monthLabel(mes)}{filtered ? " con esos filtros" : ""}.</Empty> : (
+    <>
+      <CategoryDonut pie={cats} height="h-56" centerLabel={income ? "Total ingresado" : "Total gastado"} empty="" />
+      {diff !== null && <p className={`mt-3 rounded-full px-4 py-2 text-center text-sm font-medium ${better ? "bg-mint-soft text-pos" : "bg-[#FDECEE] text-neg dark:bg-neg/15"}`}>{income ? "Ingresaron" : "Gastaron"} {Math.abs(diff)}% {diff <= 0 ? "menos" : "más"} que en {monthLabel(prev, false).toLowerCase()}</p>}
+      <ul className="mt-3 divide-y divide-line">
+        {cats.map((c) => {
+          const pct = total > 0n ? Number((c.cents * 100n) / total) : 0;
+          const v = categoryVisual(c.name, type);
+          return (
+            <li key={c.name} className="py-3">
+              <div className="flex items-center gap-3"><IconTile icon={v.icon} tone={v.tone} size="sm" /><span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span><span className="text-right"><b className="block tabular-nums"><Amt>{fmt(c.cents)}</Amt></b><span className="text-xs text-muted">{pct}%</span></span></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: c.color }} /></div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+  const detailMembers = (
+    <>
+      {people.length > 1 && total > 0n && (
+        <div className="flex h-3 overflow-hidden rounded-full bg-bg" aria-hidden="true">{people.map((p, i) => <div key={p.id} style={{ width: `${Number((shareOf(p) * 1000n) / total) / 10}%`, background: COLORS[i % COLORS.length] }} />)}</div>
+      )}
+      <ul className="mt-3 space-y-2">
+        {people.map((p, i) => (
+          <li key={p.id} className="flex items-center gap-2 text-sm">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{p.name}</span>
+            <span className="text-muted">{total > 0n ? Number((shareOf(p) * 100n) / total) : 0}%</span>
+            <b className="w-28 text-right tabular-nums"><Amt>{fmt(shareOf(p))}</Amt></b>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-4 text-xs text-muted">Abrí la pestaña <Link href={q({ vista: "miembros" })} className="font-semibold text-primary">Miembros</Link> para ver las categorías de cada uno.</p>
+    </>
+  );
+  const maxCmp = prevTotal > total ? prevTotal : total;
+  const bar = (v: bigint) => (maxCmp > 0n ? Number((v * 100n) / maxCmp) : 0);
+
   return (
-    <div>
-      <PageHeader title="Resumen" subtitle={`${m.household.name} · cuentas en ARS`} right={
+    <div className="space-y-2.5">
+      <PageHeader title="Resumen" right={
         <div className="pill gap-1 px-1.5">
           <Link href={q({ mes: prev })} aria-label="Mes anterior" className="rounded-full p-1.5 hover:bg-bg"><Icon name="chevronLeft" className="h-4 w-4" /></Link>
-          <span className="min-w-[7.5rem] text-center">{monthLabel(mes)}</span>
+          <span className="min-w-[7rem] text-center text-sm">{monthLabel(mes)}</span>
           {mes < current ? <Link href={q({ mes: shift(mes, 1) })} aria-label="Mes siguiente" className="rounded-full p-1.5 hover:bg-bg"><Icon name="chevronRight" className="h-4 w-4" /></Link> : <span className="w-7" />}
         </div>
       } />
 
-      <div className="grid grid-cols-2 gap-1 rounded-2xl bg-surface p-1 shadow-soft">
-        {[["Gastos", false], ["Ingresos", true]].map(([l, inc]) => (
-          <Link key={String(l)} href={q({ tipo: inc ? "ingresos" : "gastos" })} aria-current={income === inc ? "page" : undefined}
-            className={`rounded-xl py-2.5 text-center text-sm font-semibold transition ${income === inc ? "bg-primary text-white" : "text-muted hover:text-text"}`}>{l}</Link>
-        ))}
+      {/* Una fila: gastos/ingresos + pestañas + acceso a Proyección. */}
+      <div className="flex items-center gap-2">
+        <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-surface p-1 shadow-soft">
+          {[["Gastos", false], ["Ingresos", true]].map(([l, inc]) => (
+            <Link key={String(l)} href={q({ tipo: inc ? "ingresos" : "gastos" })} aria-current={income === inc ? "page" : undefined}
+              className={`rounded-xl py-1.5 text-center text-xs font-semibold transition ${income === inc ? "bg-primary text-white" : "text-muted hover:text-text"}`}>{l}</Link>
+          ))}
+        </div>
+        <div className="grid flex-1 grid-cols-2 gap-1 rounded-2xl bg-surface p-1 shadow-soft">
+          {[["General", false], ["Miembros", true]].map(([l, mem]) => (
+            <Link key={String(l)} href={tabHref(mem as boolean)} aria-current={members_ === mem ? "page" : undefined}
+              className={`rounded-xl py-1.5 text-center text-xs font-semibold transition ${members_ === mem ? "bg-primary text-white" : "text-muted hover:text-text"}`}>{l}</Link>
+          ))}
+        </div>
       </div>
 
-      <form method="get" action="/resumen" className="mt-3 grid grid-cols-2 gap-2" aria-label="Filtros del resumen">
+      <form method="get" action="/resumen" className="grid grid-cols-2 gap-2" aria-label="Filtros del resumen">
         {mes !== current && <input type="hidden" name="mes" value={mes} />}
         {income && <input type="hidden" name="tipo" value="ingresos" />}
-        <AutoSubmitSelect name="quien" defaultValue={quien ?? ""} aria-label="Miembro" className="input !py-2.5">
+        {members_ && <input type="hidden" name="vista" value="miembros" />}
+        <AutoSubmitSelect name="quien" defaultValue={quien ?? ""} aria-label="Miembro" className="input !py-1.5 text-sm">
           <option value="">Todos los miembros</option>
           {[...members.filter((x) => x.id === m.id), ...members.filter((x) => x.id !== m.id)].map((p) => <option key={p.id} value={p.id}>{p.id === m.id ? `${p.name} (yo)` : p.name}</option>)}
         </AutoSubmitSelect>
-        <AutoSubmitSelect name="cat" defaultValue={cat ?? ""} aria-label="Categoría" className="input !py-2.5">
+        <AutoSubmitSelect name="cat" defaultValue={cat ?? ""} aria-label="Categoría" className="input !py-1.5 text-sm">
           <option value="">Todas las categorías</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </AutoSubmitSelect>
         <noscript><button className="btn col-span-2">Aplicar filtros</button></noscript>
       </form>
-      {filtered && (
-        <p className="mt-2 px-1 text-xs text-muted">
-          Filtrado{quien ? ` por ${members.find((x) => x.id === quien)?.name}` : ""}{cat ? `${quien ? " y" : " por"} ${categories.find((x) => x.id === cat)?.name}` : ""}.{" "}
-          <Link href={"/resumen?" + new URLSearchParams({ ...(mes !== current ? { mes } : {}), ...(income ? { tipo: "ingresos" } : {}) })} className="font-semibold text-primary">Quitar filtros</Link>
-        </p>
-      )}
 
-      <SectionHeader title={`${income ? "Ingresos" : "Gastos"} por categoría`} />
-      {cats.length === 0 ? (
-        <Empty icon="pie">No hay {word} en {monthLabel(mes)}{filtered ? " con esos filtros" : ""}.</Empty>
+      {!members_ ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div className={card}>
+            <ChartCard title={`${monthLabel(mes, false).slice(0, 3)} · Ing vs Gas`} value={<Amt>{fmt(total)}</Amt>} sub={`${verb} · 6 meses`} detailTitle="Ingresos y gastos · 6 meses" mini={<MiniBars bars={bars} />}>
+              <MonthlyBars bars={bars} />
+            </ChartCard>
+          </div>
+          <div className={card}>
+            <ChartCard title={`${income ? "Ingresos" : "Gastos"} por categoría`} value={top ? top.name : "—"} sub={top ? `${topPct}% del total` : `Sin ${word}`} detailTitle={`${income ? "Ingresos" : "Gastos"} por categoría · ${monthLabel(mes)}`} mini={<MiniDonut pie={cats} />}>
+              {detailCategories}
+            </ChartCard>
+          </div>
+          <div className={card}>
+            <ChartCard title="Por miembro" value={leader ? leader.name : people[0]?.name ?? "—"} sub={leader ? `${Number((shareOf(leader) * 100n) / total)}% de lo ${verb}` : <Amt>{fmt(people[0] ? shareOf(people[0]) : 0n)}</Amt>} detailTitle={`${income ? "Ingresos" : "Gastos"} por miembro`}
+              mini={
+                <span className="flex h-full flex-col justify-end gap-1.5">
+                  {people.slice(0, 3).map((p, i) => {
+                    const pct = total > 0n ? Number((shareOf(p) * 100n) / total) : 0;
+                    return <span key={p.id} className="block"><span className="flex justify-between text-[10px] text-muted"><span className="truncate">{p.name}</span><span>{pct}%</span></span><span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-bg"><span className="block h-full rounded-full" style={{ width: `${pct}%`, background: COLORS[i % COLORS.length] }} /></span></span>;
+                  })}
+                </span>
+              }>
+              {detailMembers}
+            </ChartCard>
+          </div>
+          <div className={card}>
+            <ChartCard title={`vs ${monthLabel(prev, false).toLowerCase()}`} value={diff === null ? "—" : `${diff > 0 ? "+" : ""}${diff}%`} sub={diff === null ? "Sin datos del mes anterior" : better ? "Mejor que el mes anterior" : "Peor que el mes anterior"} detailTitle="Comparación con el mes anterior"
+              mini={
+                <span className="flex h-full flex-col justify-end gap-1.5 text-[10px] text-muted">
+                  <span className="block"><span className="flex justify-between"><span>{monthLabel(prev, false).slice(0, 3)}</span><Amt>{fmt(prevTotal)}</Amt></span><span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-bg"><span className="block h-full rounded-full bg-muted/50" style={{ width: `${bar(prevTotal)}%` }} /></span></span>
+                  <span className="block"><span className="flex justify-between"><span>{monthLabel(mes, false).slice(0, 3)}</span><Amt>{fmt(total)}</Amt></span><span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-bg"><span className={`block h-full rounded-full ${better ? "bg-pos" : "bg-neg"}`} style={{ width: `${bar(total)}%` }} /></span></span>
+                </span>
+              }>
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between"><dt className="text-muted">{monthLabel(prev)}</dt><dd className="font-bold tabular-nums"><Amt>{fmt(prevTotal)}</Amt></dd></div>
+                <div className="flex justify-between"><dt className="text-muted">{monthLabel(mes)}</dt><dd className="font-bold tabular-nums"><Amt>{fmt(total)}</Amt></dd></div>
+              </dl>
+              {diff !== null && <p className={`mt-3 rounded-full px-4 py-2 text-center text-sm font-medium ${better ? "bg-mint-soft text-pos" : "bg-[#FDECEE] text-neg dark:bg-neg/15"}`}>{income ? "Ingresaron" : "Gastaron"} {Math.abs(diff)}% {diff <= 0 ? "menos" : "más"} que en {monthLabel(prev, false).toLowerCase()}</p>}
+            </ChartCard>
+          </div>
+        </div>
       ) : (
-        <div className="card">
-          <CategoryDonut pie={cats} height="h-60" centerLabel={income ? "Total ingresado" : "Total gastado"} empty="" />
-          {diff !== null && (
-            <p className={`mt-4 rounded-full px-4 py-2 text-center text-sm font-medium ${better ? "bg-mint-soft text-pos" : "bg-[#FDECEE] text-neg dark:bg-neg/15"}`}>
-              {income ? "Ingresaron" : "Gastaron"} {Math.abs(diff)}% {diff <= 0 ? "menos" : "más"} que en {monthLabel(prev, false).toLowerCase()}
-            </p>
-          )}
-        </div>
-      )}
-
-      <SectionHeader title="Ingresos y gastos · 6 meses" />
-      <div className="card"><MonthlyBars bars={bars} /></div>
-
-      <SectionHeader title={`${income ? "Ingresos" : "Gastos"} por miembro`} />
-      {people.length > 1 && total > 0n && (
-        <div className="card mb-4">
-          <div className="flex h-3 overflow-hidden rounded-full bg-bg" aria-hidden="true">
-            {people.map((p, i) => <div key={p.id} style={{ width: `${Number((shareOf(p) * 1000n) / total) / 10}%`, background: COLORS[i % COLORS.length] }} />)}
-          </div>
-          <ul className="mt-3 space-y-1.5">
-            {people.map((p, i) => (
-              <li key={p.id} className="flex items-center gap-2 text-sm">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                <span className="text-muted">{Number((shareOf(p) * 100n) / total)}%</span>
-                <b className="w-28 text-right tabular-nums"><Amt>{fmt(shareOf(p))}</Amt></b>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
-        {people.map((p) => (
-          <div key={p.id} className="card">
-            <div className="flex items-center gap-3">
-              <Avatar name={p.name} />
-              <h3 className="min-w-0 truncate font-bold">{p.me ? `Mis ${word} - ${p.name}` : `${income ? "Ingresos" : "Gastos"} de ${p.name}`}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {people.slice(0, 4).map((p) => (
+            <div key={p.id} className={card}>
+              <ChartCard title={p.me ? `${p.name} (yo)` : p.name} value={<Amt>{fmt(income ? p.inc : p.exp)}</Amt>} sub={income ? "ingresado" : "gastado"} detailTitle={`${income ? "Ingresos" : "Gastos"} de ${p.name}`} mini={<MiniDonut pie={p.pie} />}>
+                <dl className="mb-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-bg px-3.5 py-2.5"><dt className="text-xs text-muted">Ingresos del mes</dt><dd className="font-bold text-pos tabular-nums"><Amt>{fmt(p.inc)}</Amt></dd></div>
+                  <div className="rounded-2xl bg-bg px-3.5 py-2.5"><dt className="text-xs text-muted">Gastos del mes</dt><dd className="font-bold text-neg tabular-nums"><Amt>{fmt(p.exp)}</Amt></dd></div>
+                </dl>
+                <CategoryDonut pie={p.pie} height="h-48" centerLabel={income ? "Total ingresado" : "Total gastado"} empty={p.me ? `No registraste ${word} en ${monthLabel(mes, false).toLowerCase()}.` : `${p.name} no registró ${word} en ${monthLabel(mes, false).toLowerCase()}.`} />
+              </ChartCard>
             </div>
-            <dl className="my-4 grid grid-cols-2 gap-3">
-              <div className="rounded-2xl bg-bg px-3.5 py-2.5"><dt className="text-xs text-muted">Ingresos del mes</dt><dd className="font-bold text-pos tabular-nums"><Amt>{fmt(p.inc)}</Amt></dd></div>
-              <div className="rounded-2xl bg-bg px-3.5 py-2.5"><dt className="text-xs text-muted">Gastos del mes</dt><dd className="font-bold text-neg tabular-nums"><Amt>{fmt(p.exp)}</Amt></dd></div>
-            </dl>
-            <CategoryDonut pie={p.pie} height="h-48" centerLabel={income ? "Total ingresado" : "Total gastado"} empty={p.me ? `No registraste ${word} en ${monthLabel(mes, false).toLowerCase()}.` : `${p.name} no registró ${word} en ${monthLabel(mes, false).toLowerCase()}.`} />
-          </div>
-        ))}
-      </div>
-
-      {cats.length > 0 && (
-        <>
-          <SectionHeader title="Detalle por categoría" />
-          <ul className="card divide-y divide-line py-1">
-            {cats.map((c) => {
-              const pct = total > 0n ? Number((c.cents * 100n) / total) : 0;
-              const v = categoryVisual(c.name, type);
-              return (
-                <li key={c.name} className="py-4">
-                  <div className="flex items-center gap-3">
-                    <IconTile icon={v.icon} tone={v.tone} />
-                    <span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span>
-                    <span className="text-right"><b className="block tabular-nums"><Amt>{fmt(c.cents)}</Amt></b><span className="text-xs text-muted">{pct}%</span></span>
-                  </div>
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-bg"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: c.color }} /></div>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+          ))}
+        </div>
       )}
 
-      <p className="mt-4 px-1 text-xs text-muted">
-        Las transferencias y lo que apartás o retirás de <Link href="/ahorro" className="underline">ahorro</Link> no cuentan como ingreso ni gasto.
-        {foreign.size > 0 && <> En otras monedas en {monthLabel(mes, false).toLowerCase()}:{" "}
-          {[...foreign].map(([c, v], i) => <span key={c}>{i > 0 && " · "}{currencyName(c)} +<Amt c={c}>{money(v.inc, c)}</Amt> / -<Amt c={c}>{money(v.exp, c)}</Amt></span>)}.</>}
+      <p className="flex items-center justify-between gap-2 px-1 text-[11px] text-muted">
+        <span className="min-w-0 truncate">{filtered ? <>Filtrado. <Link href={"/resumen?" + new URLSearchParams({ ...(mes !== current ? { mes } : {}), ...(income ? { tipo: "ingresos" } : {}), ...(members_ ? { vista: "miembros" } : {}) })} className="font-semibold text-primary">Quitar filtros</Link></> : <>Sin transferencias ni ahorro.{foreign.size > 0 && <> Otras monedas: {[...foreign].map(([c, v], i) => <span key={c}>{i > 0 && " · "}{currencyName(c)} +<Amt c={c}>{money(v.inc, c)}</Amt> / -<Amt c={c}>{money(v.exp, c)}</Amt></span>)}</>}</>}</span>
+        <Link href="/hogar/proyeccion" className="shrink-0 font-semibold text-primary">Proyección ›</Link>
       </p>
     </div>
   );

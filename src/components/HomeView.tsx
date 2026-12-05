@@ -9,10 +9,9 @@ import QuickPaySheet, { type QuickItem, type QuickResult } from "./QuickPaySheet
 import HeroSwiper from "./HeroSwiper";
 import CardsSlide, { type CardsData } from "./CardsSlide";
 import FixedForecast, { type ForecastData } from "./FixedForecast";
+import FixedChecklist, { type CheckItem } from "./FixedChecklist";
 import { payFixedQuick } from "@/lib/fixed-actions";
-import MovementRow, { type RowTx } from "./MovementRow";
 import NoPageScroll from "./NoPageScroll";
-import FitRows from "./FitRows";
 import QuickAdd from "./QuickAdd";
 import { quickAdd } from "@/lib/quick-actions";
 import { fmt } from "@/lib/util";
@@ -27,13 +26,14 @@ export type HomeData = {
   quick: { categories: Opt[]; top: { INCOME: Opt[]; EXPENSE: Opt[] }; lastAccount: { INCOME: string | null; EXPENSE: string | null } };
   alerts: GoalAlert[]; monthNum: string; foreignTotals: [string, bigint][]; total: bigint; balance: bigint; disponible: bigint; ahorrado: bigint;
   people: Person[]; hGoal: GoalView | undefined; mGoals: GoalView[]; nameOf: Map<string, string>;
+  checklist: { monthLabel: string; items: CheckItem[] };
   quickSubs: QuickItem[]; fixedItems: QuickItem[]; defaultFixedAccount: string; forecast: ForecastData; cards: CardsData; ownAccounts: { id: string; name: string; currency: string }[]; defaultPayAccount: string;
-  recent: (RowTx & { date: Date })[]; dayLabel: (d: Date) => string; shortSymbol: (c: string) => string; shortMoney: (v: bigint, c: string) => string;
+  shortSymbol: (c: string) => string; shortMoney: (v: bigint, c: string) => string;
 };
 
 type PayAction = (fd: FormData) => Promise<QuickResult>;
 export default function HomeView({ v, payAction = paySubscriptionQuick, payFixedAction = payFixedQuick }: { v: HomeData; payAction?: PayAction; payFixedAction?: PayAction }) {
-  const { fixedItems, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, recent, dayLabel, shortSymbol, shortMoney } = v;
+  const { checklist, fixedItems, defaultFixedAccount, forecast, cards, inc, exp, quick, alerts, monthNum, foreignTotals, total, balance, disponible, ahorrado, people, hGoal, mGoals, nameOf, quickSubs, ownAccounts, defaultPayAccount, shortSymbol, shortMoney } = v;
   // % gastado de lo que entró este mes. Sin ingresos y con gastos: 100%.
   const pct = inc > 0n ? Number((exp * 100n) / inc) : exp > 0n ? 100 : 0;
   const barColor = pct > 100 ? "bg-neg" : pct > 85 ? "bg-[#F97316]" : pct > 60 ? "bg-warn" : "bg-pos";
@@ -137,7 +137,9 @@ export default function HomeView({ v, payAction = paySubscriptionQuick, payFixed
         </div>
       </div>
 
-      {/* Gastos fijos del mes que viene: una línea; al tocar, desglose por categoría. */}
+      {/* Gastos fijos: barra 1 = mes en curso (checklist para pagar), barra 2 = mes que sigue (total + desglose).
+          Los meses salen de la fecha de hoy: al cambiar de mes se corren solos. */}
+      <FixedChecklist monthLabel={checklist.monthLabel} items={checklist.items} accounts={ownAccounts} defaultAccountId={defaultFixedAccount} action={payFixedAction} />
       <FixedForecast d={forecast} />
 
       {/* Pago rápido sin salir de Inicio: suscripciones y gastos fijos, lado a lado. */}
@@ -147,13 +149,6 @@ export default function HomeView({ v, payAction = paySubscriptionQuick, payFixed
         <QuickPaySheet title="Pagar gastos fijos" label="Gastos fijos" icon="receipt" items={fixedItems} accounts={ownAccounts} defaultAccountId={defaultFixedAccount} action={payFixedAction}
           emptyText="No hay gastos fijos activos" createHref="/gastos-fijos" createLabel="Crear gasto fijo" />
       </div>
-
-      {/* Últimos movimientos: los que entren en la pantalla (máx. 4). Si no entran 2, la sección no se muestra. */}
-      {recent.length > 0 && (
-        <FitRows min={2} header={<div className="flex items-center justify-between"><h2 className="text-sm font-bold">Últimos movimientos</h2><Link href="/movimientos" className="text-xs font-semibold text-primary">Ver todos →</Link></div>}>
-          {recent.map((t) => <MovementRow key={t.id} t={t} when={dayLabel(t.date)} compact />)}
-        </FitRows>
-      )}
     </div>
   );
 }

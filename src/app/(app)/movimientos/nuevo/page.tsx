@@ -67,7 +67,7 @@ async function add(fd: FormData) {
 }
 
 /** Formulario de nuevo movimiento (botón + del menú). Al guardar vuelve a la lista de Movimientos. */
-export default async function NuevoMovimiento({ searchParams }: { searchParams: { e?: string } }) {
+export default async function NuevoMovimiento({ searchParams }: { searchParams: { e?: string; fecha?: string } }) {
   const m = await requireMember();
   const where = { householdId: m.householdId };
   const [accounts, categories] = await Promise.all([
@@ -90,7 +90,7 @@ export default async function NuevoMovimiento({ searchParams }: { searchParams: 
       {mine.length === 0 ? (
         <div className="card text-center text-sm text-muted">Para registrar movimientos, primero <Link href="/cuentas" className="font-semibold text-primary">creá una cuenta tuya</Link>.</div>
       ) : (
-        <MovementForm action={add} mine={mine} others={others} categories={categories} today={todayAR()} me={m.name} />
+        <MovementForm action={add} mine={mine} others={others} categories={categories} today={/^d{4}-d{2}-d{2}$/.test(searchParams.fecha ?? "") ? searchParams.fecha! : todayAR()} me={m.name} />
       )}
     </div>
   );

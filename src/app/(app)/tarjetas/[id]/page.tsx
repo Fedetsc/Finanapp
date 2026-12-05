@@ -198,7 +198,7 @@ export default async function Tarjeta({ params, searchParams }: { params: { id: 
         {purchases.length === 0 ? (
           <p className="card text-center text-sm text-muted">Todavía no hay compras en esta tarjeta.</p>
         ) : purchases.map((p) => (
-          <article key={p.id} className={`card space-y-2 ${p.status === "CANCELLED" ? "opacity-60" : ""}`}>
+          <article key={p.id} className={`card space-y-1.5 !py-3 ${p.status === "CANCELLED" ? "opacity-60" : ""}`}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className={`truncate font-medium ${p.status === "CANCELLED" ? "line-through" : ""}`}>{p.description}</p>
@@ -209,16 +209,28 @@ export default async function Tarjeta({ params, searchParams }: { params: { id: 
                 <p className="text-xs text-muted">{p.status === "PAID" ? "Pagada" : p.status === "CANCELLED" ? "Cancelada" : "Activa"}</p>
               </div>
             </div>
-            {p.status !== "CANCELLED" && (
-              <ul className="space-y-1 text-xs">
-                {p.installments.map((i) => (
-                  <li key={i.id} className="flex items-center justify-between gap-2">
-                    <span>Cuota {i.number} · vence {fdate(i.dueDate)}</span>
-                    <span className="flex items-center gap-2"><span><Amt>{fmt(i.amount)}</Amt></span><span className={`rounded-full px-2 py-0.5 ${STATUS_CLS[i.status]}`}>{STATUS_LABEL[i.status]}</span></span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {p.status !== "CANCELLED" && (() => {
+              // Resumen: solo la próxima cuota a pagar. El listado completo se despliega con "Ver cuotas".
+              const next = p.installments.find((i) => i.status !== "PAID");
+              return (
+                <details className="group text-xs">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+                    {next
+                      ? <span className="min-w-0 truncate">Cuota {next.number}/{p.installmentsCount} · vence {fdate(next.dueDate)} · <b><Amt>{fmt(next.amount)}</Amt></b> · <span className={`rounded-full px-1.5 py-0.5 ${STATUS_CLS[next.status]}`}>{STATUS_LABEL[next.status]}</span></span>
+                      : <span className="text-pos">Todas las cuotas pagadas</span>}
+                    <span className="shrink-0 font-semibold text-primary"><span className="group-open:hidden">Ver cuotas ›</span><span className="hidden group-open:inline">Ocultar</span></span>
+                  </summary>
+                  <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto overscroll-contain rounded-xl bg-bg p-2">
+                    {p.installments.map((i) => (
+                      <li key={i.id} className="flex items-center justify-between gap-2">
+                        <span>Cuota {i.number} · vence {fdate(i.dueDate)}</span>
+                        <span className="flex items-center gap-2"><span><Amt>{fmt(i.amount)}</Amt></span><span className={`rounded-full px-2 py-0.5 ${STATUS_CLS[i.status]}`}>{STATUS_LABEL[i.status]}</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              );
+            })()}
             {own && p.status === "ACTIVE" && p.installmentsPaid === 0 && (
               <form action={cancel}><input type="hidden" name="cardId" value={card.id} /><input type="hidden" name="id" value={p.id} /><button className="text-xs text-muted hover:text-neg">Cancelar compra</button></form>
             )}

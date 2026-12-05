@@ -74,3 +74,39 @@ export function MonthlyBars({ bars }: { bars: { mes: string; Ingresos: number; G
     </div>
   );
 }
+
+/** Mini barras (Resumen 2x2): sin ejes ni leyenda, tooltip al tocar. */
+export function MiniBars({ bars }: { bars: { mes: string; Ingresos: number; Gastos: number }[] }) {
+  const format = useMoneyFormatter();
+  return (
+    <div className="h-full min-h-0">
+      <ResponsiveContainer>
+        <BarChart data={bars} barGap={1} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
+          <XAxis dataKey="mes" hide />
+          <YAxis hide />
+          <Tooltip {...tip} formatter={format} cursor={{ fill: "rgb(var(--muted) / .08)" }} />
+          <Bar dataKey="Ingresos" fill={CHART.income} radius={[3, 3, 0, 0]} maxBarSize={8} />
+          <Bar dataKey="Gastos" fill={CHART.expense} radius={[3, 3, 0, 0]} maxBarSize={8} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Mini donut (Resumen 2x2): sin leyenda ni total al centro, tooltip al tocar. */
+export function MiniDonut({ pie }: { pie: Slice[] }) {
+  const format = useMoneyFormatter();
+  if (!pie.length) return <div className="flex h-full items-center justify-center text-[11px] text-muted">Sin datos</div>;
+  return (
+    <div className="h-full min-h-0">
+      <ResponsiveContainer>
+        <PieChart>
+          <Pie data={pie} dataKey="value" nameKey="name" innerRadius="58%" outerRadius="100%" paddingAngle={pie.length > 1 ? 2 : 0} stroke="none" startAngle={90} endAngle={-270}>
+            {pie.map((s) => <Cell key={s.name} fill={s.color} />)}
+          </Pie>
+          <Tooltip {...tip} formatter={format} />
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
