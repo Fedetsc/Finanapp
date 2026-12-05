@@ -15,20 +15,21 @@ const DETAIL_MAX = 2;
 const dueCls = (d: number | null) => (d === null ? "text-sub" : d < 7 ? "font-semibold text-neg" : d < 15 ? "font-semibold text-warn" : "text-sub");
 const earliest = <T,>(xs: T[], key: (x: T) => number) => xs.reduce<T | null>((a, x) => (a === null || key(x) < key(a) ? x : a), null);
 
-/** Una tarjeta en 2 líneas: "Visa Santander · Fede — Cierre 28/11: $Y" y "vence · cuota · disponible". Toca = detalle. */
+/** Una tarjeta: "Visa Santander — Cierre 28/11: $Y", "Fede · vence · cuota" y el disponible. Sin textos cortados: si no entra, baja de línea. Toca = detalle. */
 function CardRow({ c, owner }: { c: CardView; owner: string }) {
   const used = c.limit > 0n ? Number(((c.limit - c.available) * 100n) / c.limit) : 0;
   return (
     <Link href={`/tarjetas/${c.id}`} className="block rounded-xl bg-bg/50 px-3 py-1.5 transition hover:bg-bg/80 active:scale-95">
-      <span className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate text-xs font-semibold">{c.name} {c.bank} <span className="font-normal text-sub">· {owner}</span></span>
-        <span className="shrink-0 text-xs text-muted">{c.toPay > 0n ? <>Cierre {c.closing}: <b className="text-sm font-bold text-white tabular-nums"><Amt>{fmt(c.toPay)}</Amt></b></> : <>Próximo cierre: <b className="text-white">$0</b></>}</span>
+      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <span className="text-xs font-semibold">{c.name} {c.bank}</span>
+        <span className="text-xs text-muted">{c.toPay > 0n ? <>Cierre {c.closing}: <b className="text-sm font-bold text-white tabular-nums"><Amt>{fmt(c.toPay)}</Amt></b></> : <>Próximo cierre: <b className="text-white">$0</b></>}</span>
       </span>
-      <span className="mt-0.5 flex items-center gap-2 whitespace-nowrap text-[10px] leading-tight">
+      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] leading-tight">
+        <span className="text-sub">{owner}</span>
         {c.toPay > 0n ? <span className={dueCls(c.daysToDue)}>vence {c.dueDate}</span> : <span className="text-sub">Sin vencimientos</span>}
-        {c.inst && <span className="truncate text-sub">{c.inst}</span>}
+        {c.inst && <span className="text-sub">{c.inst}</span>}
         {c.limit > 0n && (
-          <span className="ml-auto flex min-w-0 items-center gap-1.5 text-sub">
+          <span className="ml-auto flex items-center gap-1.5 text-sub">
             <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-tag/50"><span className="block h-full rounded-full bg-pos" style={{ width: `${Math.min(100, Math.max(0, 100 - used))}%` }} /></span>
             <span className="tabular-nums">Disp. <Amt>{fmt(c.available)}</Amt></span>
           </span>

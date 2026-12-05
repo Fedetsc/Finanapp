@@ -1,5 +1,5 @@
 // Inicio (diseño UX Pilot, uxpilot-reference/inicio). Sin consultas: la página le pasa los datos ya calculados.
-// Entra entero en 390x844 sin scroll vertical:
+// Celular: misma información que en PC, con scroll vertical y aire abajo para que la nav y el FAB no tapen nada:
 //   1. Header de 1 línea: mes/año · ojito · avatar.
 //   2. Tarjeta principal deslizable (Mi plata | Tarjetas), misma altura, sin scroll interno.
 //   3. Ingresos | Gastos + barra de % gastado.
@@ -18,7 +18,6 @@ import HeroSwiper from "./HeroSwiper";
 import CardsSlide, { type CardsData } from "./CardsSlide";
 import PayCard, { type CheckItem, type ForecastData } from "./PayCard";
 import { payFixedQuick } from "@/lib/fixed-actions";
-import NoPageScroll from "./NoPageScroll";
 import QuickAdd from "./QuickAdd";
 import { quickAdd } from "@/lib/quick-actions";
 import { fmt } from "@/lib/util";
@@ -50,12 +49,10 @@ export default function HomeView({ v, payAction = paySubscriptionQuick, payFixed
   const plata = (
     <HeroCard key="plata" className="!pb-5 !pt-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted">{foreignTotals.length ? "Total ARS" : "Saldo total"}</p>
-          <p className="mt-0.5 truncate text-[32px] font-bold leading-none tracking-tight tabular-nums min-[380px]:text-4xl"><Amt>{fmt(total)}</Amt></p>
-        </div>
-        <IconTile icon="wallet" tone="blue" size="sm" />
+        <p className="text-xs font-medium text-muted">{foreignTotals.length ? "Total ARS" : "Saldo total"}</p>
+        <span className="-mb-4"><IconTile icon="wallet" tone="blue" size="sm" /></span>
       </div>
+      <p className="mt-0.5 text-4xl font-bold leading-none tracking-tight tabular-nums"><Amt>{fmt(total)}</Amt></p>
       <span className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${balance >= 0n ? "bg-pos/10 text-pos" : "bg-neg/10 text-neg"}`}>
         <Icon name="trend" className="h-3 w-3" />{balance >= 0n ? "+ " : "- "}<Amt>{fmt(balance >= 0n ? balance : -balance)}</Amt> este mes
       </span>
@@ -98,8 +95,7 @@ export default function HomeView({ v, payAction = paySubscriptionQuick, payFixed
   );
 
   return (
-    <div className="relative -mx-4 -mb-32 -mt-6 flex h-[100dvh] flex-col gap-2.5 overflow-hidden px-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:m-0 md:h-auto md:gap-4 md:overflow-visible md:p-0">
-      <NoPageScroll />
+    <div className="relative -mx-4 -mb-32 -mt-6 flex min-h-[100dvh] flex-col gap-2.5 px-4 pb-[calc(130px+env(safe-area-inset-bottom))] md:m-0 md:min-h-0 md:gap-4 md:p-0">
       {/* Avisos de objetivo: flotan arriba, no empujan el contenido. */}
       <div className="pointer-events-none absolute inset-x-4 top-16 z-20 [&>*]:pointer-events-auto"><GoalAlerts alerts={alerts} /></div>
 
@@ -120,12 +116,12 @@ export default function HomeView({ v, payAction = paySubscriptionQuick, payFixed
         <QuickAdd compact action={quickAdd} accounts={ownAccounts} categories={quick.categories} lastAccount={quick.lastAccount} top={quick.top}
           income={<>
             <span className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider text-sub">Ingresos<Icon name="down" className="h-3.5 w-3.5 text-pos" strokeWidth={2.6} /></span>
-            <span className="mt-1 block truncate text-lg font-bold leading-tight tracking-tight tabular-nums"><Amt>{fmt(inc)}</Amt></span>
+            <span className="mt-1 block text-lg font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]"><Amt>{fmt(inc)}</Amt></span>
             <ProgressBar pct={inc > 0n ? 100 : 0} color="bg-pos" className="mt-2" />
           </>}
           expense={<>
             <span className="flex items-center justify-between gap-1 text-[10px] font-semibold uppercase tracking-wider text-sub">Gastos<Icon name="up" className="h-3.5 w-3.5 text-neg" strokeWidth={2.6} /></span>
-            <span className="mt-1 block truncate text-lg font-bold leading-tight tracking-tight tabular-nums"><Amt>{fmt(exp)}</Amt></span>
+            <span className="mt-1 block text-lg font-bold leading-tight tracking-tight tabular-nums [overflow-wrap:anywhere]"><Amt>{fmt(exp)}</Amt></span>
             <ProgressBar pct={pct} color="bg-neg" className="mt-2" label="Porcentaje de los ingresos gastado" />
           </>} />
         <p className={`mt-1 truncate px-1 text-[10px] font-medium leading-tight ${pct > 100 ? "text-neg" : "text-sub"}`}>{spendText}</p>
@@ -137,13 +133,13 @@ export default function HomeView({ v, payAction = paySubscriptionQuick, payFixed
 
       {/* 5. Accesos (solo botones) */}
       <nav aria-label="Herramientas" className="grid shrink-0 grid-cols-2 gap-3">
-        <Link href="/hogar/proyeccion" className="flex items-center gap-2.5 rounded-[20px] border border-line/30 bg-surface px-3 py-2 shadow-card transition active:scale-95">
+        <Link href="/hogar/proyeccion" className="flex h-auto items-center gap-2.5 rounded-[20px] border border-line/30 bg-surface px-3 py-3 shadow-card transition active:scale-95">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon name="trend" className="h-5 w-5" /></span>
-          <span className="min-w-0 leading-tight"><b className="block text-xs font-semibold">Proyección de gasto</b><span className="block truncate text-[10px] text-sub">¿Puedo comprarlo?</span></span>
+          <span className="min-w-0 leading-tight"><b className="block text-xs font-semibold">Proyección de gasto</b><span className="block text-[10px] text-sub">¿Puedo comprarlo?</span></span>
         </Link>
-        <Link href="/movimientos" className="flex items-center gap-2.5 rounded-[20px] border border-line/30 bg-surface px-3 py-2 shadow-card transition active:scale-95">
+        <Link href="/movimientos" className="flex h-auto items-center gap-2.5 rounded-[20px] border border-line/30 bg-surface px-3 py-3 shadow-card transition active:scale-95">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-warn/10 text-warn"><Icon name="calendar" className="h-5 w-5" /></span>
-          <span className="min-w-0 leading-tight"><b className="block truncate text-xs font-semibold">Calendario</b><span className="block truncate text-[10px] text-sub">Ver mes</span></span>
+          <span className="min-w-0 leading-tight"><b className="block text-xs font-semibold">Calendario</b><span className="block text-[10px] text-sub">Ver mes</span></span>
         </Link>
       </nav>
     </div>

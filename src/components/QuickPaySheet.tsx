@@ -53,7 +53,7 @@ export default function QuickPaySheet({ title, label, icon, items: subs, account
     <>
       {variant === "badge" ? (
         <button type="button" onClick={() => { setError(null); ref.current?.showModal(); }} aria-haspopup="dialog"
-          className="inline-flex min-w-0 items-center gap-1 rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted transition active:scale-95">
+          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted transition active:scale-95">
           {label}: <span className={due ? "text-warn" : "text-pos"}>{subs.length === 0 ? "ninguna" : due ? `${due} por pagar` : "Al día"}</span>
         </button>
       ) : (

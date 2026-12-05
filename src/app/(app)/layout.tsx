@@ -14,7 +14,7 @@ export default async function Shell({ children }: { children: React.ReactNode })
   const m = await requireMember();
   const all = await listMemberships(m.userId);
   return (
-    <div className="min-h-screen md:pl-72">
+    <div className="min-h-[100dvh] md:pl-72">
       {/* Desktop: barra lateral blanca con todas las secciones y el usuario al pie. */}
       <aside className="fixed inset-y-0 left-0 hidden w-72 flex-col gap-1 overflow-y-auto bg-surface px-5 py-6 shadow-soft md:flex">
         <Link href="/" className="mb-6 flex items-center gap-2.5 px-1">

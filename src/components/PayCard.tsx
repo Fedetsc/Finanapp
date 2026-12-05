@@ -100,12 +100,12 @@ export default function PayCard({ monthLabel, items, forecast: f, accounts, defa
 
   return (
     <section aria-label="Qué tengo que pagar" className="flex min-h-0 flex-col rounded-[20px] border border-line/30 bg-surface p-4 shadow-card">
-      <div className="flex shrink-0 items-center justify-between gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-sm font-bold">Qué tengo que pagar</h2>
         {/* Cuenta con la que se paga al tildar (la última usada para gastos fijos). */}
         {tab === "este" && items.length > 0 && !allPaid && (
           <select value={accountId} onChange={(e) => setAccountId(e.target.value)} aria-label="Cuenta para pagar" title="Pagar con"
-            className="min-w-0 max-w-[45%] truncate rounded-lg border border-line/50 bg-bg px-2 py-0.5 text-[10px] font-semibold text-muted">
+            className="max-w-full rounded-lg border border-line/50 bg-bg px-2 py-0.5 text-[10px] font-semibold text-muted">
             {accounts.map((a) => <option key={a.id} value={a.id}>Pagar con {a.name}</option>)}
           </select>
         )}
@@ -113,8 +113,8 @@ export default function PayCard({ monthLabel, items, forecast: f, accounts, defa
       <SegmentedControl label="Mes" className="mt-2.5 shrink-0" value={tab} onChange={setTab}
         items={[{ value: "este", label: `Este mes · ${monthLabel}` }, { value: "proximo", label: `Próximo · ${f.monthLabel}` }]} />
 
-      {/* Alto fijo: cambiar de pestaña no mueve el resto de la pantalla. */}
-      <div className="mt-2.5 h-[110px] shrink-0 overflow-hidden">
+      {/* Alto mínimo: cambiar de pestaña casi no mueve el resto; nunca se recorta. */}
+      <div className="mt-2.5 min-h-[110px] shrink-0">
         {tab === "este" ? (
           items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
@@ -157,14 +157,14 @@ export default function PayCard({ monthLabel, items, forecast: f, accounts, defa
       </div>
 
       {/* Una sola línea de badges (no dos botones grandes). */}
-      <div className="mt-2 flex shrink-0 items-center gap-2 border-t border-line/30 pt-2.5">
+      <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-line/30 pt-2.5">
         <QuickPaySheet variant="badge" title="Pagar suscripciones" label="Suscripciones" icon="repeat" items={subs} accounts={accounts} defaultAccountId={defaultSubAccount} action={paySub}
           emptyText="No tenés suscripciones activas" createHref="/suscripciones" createLabel="Crear suscripción" />
         {tab === "este" && items.length > VISIBLE
-          ? <button type="button" onClick={() => allRef.current?.showModal()} aria-haspopup="dialog" className="inline-flex min-w-0 items-center gap-1 rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted active:scale-95">
+          ? <button type="button" onClick={() => allRef.current?.showModal()} aria-haspopup="dialog" className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted active:scale-95">
               Gastos fijos: <span className={pendingCount ? "text-warn" : "text-pos"}>{pendingCount ? `${pendingCount} por pagar` : "Al día"}</span> · ver {items.length} ›
             </button>
-          : <Link href="/gastos-fijos" className="inline-flex min-w-0 items-center gap-1 rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted active:scale-95">
+          : <Link href="/gastos-fijos" className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-tag/50 px-2 py-0.5 text-[10px] font-semibold text-muted active:scale-95">
               Gastos fijos: <span className={pendingCount ? "text-warn" : "text-pos"}>{pendingCount ? `${pendingCount} por pagar` : "Al día"}</span>
             </Link>}
       </div>

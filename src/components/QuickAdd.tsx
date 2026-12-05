@@ -83,7 +83,7 @@ export default function QuickAdd({ income, expense, accounts, lastAccount, top, 
 
   const acc = accounts.find((a) => a.id === accountId);
   const shown = all ? categories : top[kind];
-  const card = `card w-full text-left ${compact ? "border border-line/30 !px-4 !py-3.5" : ""} transition duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`;
+  const card = `card w-full text-left ${compact ? "border border-line/30 !px-3 !py-3.5 min-[380px]:!px-4" : ""} transition duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary`;
 
   return (
     <>
